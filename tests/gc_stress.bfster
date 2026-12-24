@@ -1,0 +1,18 @@
+fn chain():
+    val root = @::gc(0)
+    @::link(root, root)
+    for i in 1..20001:
+        val last = @::edge(root, 0)
+        val node = @::gc(i)
+        @::link(node, last)
+        @::unlink(root, 0)
+        @::link(root, node)
+    assert(@::collect() == 0)
+    assert(@::live() == 20001)
+    @::clear_links(root)
+    assert(@::collect() == 20000)
+
+fn main():
+    chain()
+    assert(@::collect() == 1)
+    assert(@::gc_bytes() == 0)

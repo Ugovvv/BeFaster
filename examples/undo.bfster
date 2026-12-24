@@ -1,0 +1,12 @@
+fn main():
+    mut history: Vec<i64> = []
+    mut balance: i64 = 3000000000
+    @::push(&mut history, balance)
+    balance -= 100
+    @::push(&mut history, balance)
+    balance += 150
+    while @::count(history) > 0:
+        val previous = @::pop(&mut history)
+        balance = previous
+        @::out(balance)
+    assert(balance == 3000000000)

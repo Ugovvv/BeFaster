@@ -1,0 +1,24 @@
+fn consume(early: bool):
+    val owner = String("a")
+    val data = [10; 4]
+    if early:
+        val s = move owner
+        val xs = move data
+        assert(xs[0] == 10)
+        ret
+    val s = clone(owner)
+    assert(owner == s)
+    for i in 0..5:
+        val next = [i; 3]
+        if i < 3:
+            val t = move next
+            assert(t[1] == i)
+            cont
+        val t = move next
+        assert(t[0] == 3)
+        brk
+    assert(data[1] == 10)
+
+fn main():
+    consume(false)
+    consume(true)

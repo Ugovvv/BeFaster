@@ -1,0 +1,12 @@
+use std::signal
+use std::text
+
+fn main():
+    val label = @::concat("Estação ", "Sul")
+    val samples = [1.0, 3.0, 5.0, 7.0]
+    val filter = [0.5, 0.5]
+    mut averages = [0.0, 0.0, 0.0]
+    signal::convolve(&samples, &filter, &mut averages)
+    @::out(label, text::words("Estação Sul"))
+    for i in 0..@::count(averages):
+        @::out(averages[i])

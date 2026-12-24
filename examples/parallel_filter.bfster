@@ -1,0 +1,7 @@
+fn qualifies(x: i32): bool:
+    ret x % 3 == 0 || x % 5 == 0
+
+fn main():
+    val count = @::parallel_count(1, 1000001, @::arg(0, 4), qualifies)
+    assert(count == 466667)
+    @::out(count)

@@ -1,0 +1,23 @@
+struct Context { label: String }
+
+fn positive(s: str): Result<bool,i32>:
+    val label = String("checking")
+    val ctx: Context = Context(move label)
+    val n = try @::parse_i32(s)
+    assert(@::chars(ctx.label) == 8)
+    ret Result<bool,i32>::Ok(n > 0)
+
+fn main():
+    for i in 0..20:
+        val invalid = positive("not a number")
+        match invalid:
+            Err(code):
+                assert(code == 1)
+            _:
+                assert(false)
+        val valid = positive("-1")
+        match valid:
+            Ok(flag):
+                assert(!flag)
+            _:
+                assert(false)

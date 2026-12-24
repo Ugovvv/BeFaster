@@ -1,0 +1,15 @@
+fn check(text: &String): bool:
+    val local = clone(text)
+    val moved = local
+    if &moved == text:
+        ret true
+    ret false
+
+fn main():
+    for i in 0..1000:
+        val original = String("texto")
+        val other = move original
+        assert(check(&other))
+        if i == 999:
+            brk
+        cont

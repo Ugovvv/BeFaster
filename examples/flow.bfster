@@ -1,0 +1,12 @@
+fn greet(formal: bool):
+    val name = String("BeFaster")
+    if formal:
+        val title = move name
+        @::out("Bem-vindo ao projeto")
+        @::out(title)
+        ret
+    @::out(name)
+
+fn main():
+    greet(true)
+    greet(false)

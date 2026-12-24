@@ -1,0 +1,15 @@
+fn classify(age: i32):
+    if age >= 18:
+        @::out("Idade", age)
+        @::out("Adulto")
+    <<> elif age >= 13:
+        @::out[2]("Adolescente")
+        @::out("Precisa de autorização")
+    <<> else:
+        @::out[1]("Idade da criança", age)
+        @::out[2]("Criança")
+
+fn main():
+    classify(20)
+    classify(15)
+    classify(10)

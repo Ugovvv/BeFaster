@@ -1,0 +1,18 @@
+fn main():
+    mut xs: Vec<i32> = []
+    for i in 0..10000:
+        @::push(&mut xs, i)
+        assert(@::capacity(xs) >= @::count(xs))
+    val cap = @::capacity(xs)
+    for i in 0..10000:
+        val n = @::pop(&mut xs)
+        assert(n == 9999 - i)
+    assert(@::capacity(xs) == cap)
+    @::reserve(&mut xs, cap + 1)
+    assert(@::capacity(xs) > cap)
+    @::resize(&mut xs, 8, 17)
+    @::insert(&mut xs, 3, 19)
+    val x = @::remove(&mut xs, 3)
+    assert(x == 19 && xs[3] == 17)
+    @::clear(&mut xs)
+    assert(@::count(xs) == 0)

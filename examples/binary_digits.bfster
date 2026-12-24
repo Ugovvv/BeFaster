@@ -1,0 +1,12 @@
+fn main():
+    mut n = @::arg(0, 42)
+    assert(n >= 0)
+    mut digits: Vec<i32> = []
+    loop:
+        @::push(&mut digits, n % 2)
+        n = n / 2
+        if n == 0:
+            brk
+    @::reverse(&mut digits)
+    for i in 0..@::count(digits):
+        @::out(digits[i])

@@ -1,0 +1,17 @@
+fn main():
+    mut total = 0
+    for i in 1..=10:
+        total += i
+    assert(total == 55)
+    for i in 5..=2:
+        assert(false)
+    for i in 2_147_483_646..=2_147_483_647:
+        total += 1
+        cont
+    val start: i64 = 9_223_372_036_854_775_806
+    for i in start..=9_223_372_036_854_775_807:
+        total += 1
+    assert(total == 59)
+    assert(0xFE == 0b1111_1110 && 0o777 == 511)
+    assert(-0x8000_0000 == -2147483648)
+    assert(1.23e+2 == 123.0 && 125e-2 == 1.25)

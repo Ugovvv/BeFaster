@@ -1,0 +1,29 @@
+fn bump(x: &mut i32): i32:
+    *x += 1
+    ret *x
+
+fn sum(xs: &i64[]): i64:
+    mut total: i64 = 0
+    for i in 0..@::count(xs):
+        total += xs[i]
+    ret total
+
+fn main():
+    val empty: i32[] = []
+    assert(@::count(empty) == 0)
+    mut counter = 0
+    mut values = [bump(&mut counter); 4]
+    assert(counter == 1)
+    values[bump(&mut counter)] += 3
+    assert(counter == 2 && values[2] == 4)
+    val data: i64[] = [3000000000, 1, 9]
+    assert(sum(&data) == 3000000010)
+    mut prices = [10.5, 2.5]
+    prices[1] *= 2.0
+    assert(prices[1] == 5.0)
+    val owns = move values
+    assert(@::count(owns) == 4)
+    mut bits = [false; 10]
+    for i in 0..@::count(bits):
+        bits[i] = i % 2 == 0
+    assert(bits[8] && !bits[9])

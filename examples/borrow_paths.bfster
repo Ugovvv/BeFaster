@@ -1,0 +1,9 @@
+fn main():
+    mut cost = @::arg(0, 100)
+    val discount = &mut cost
+    if @::arg(1, 0) == 1:
+        *discount -= 25
+    else:
+        *discount -= 10
+    cost += 5
+    @::out(cost)

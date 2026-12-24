@@ -1,0 +1,9 @@
+fn main():
+    val n = @::arg(0, 100000)
+    mut values: Vec<i32> = []
+    if @::arg(1, 1) == 1:
+        @::reserve(&mut values, n)
+    for i in 0..n:
+        @::push(&mut values, i)
+    assert(@::count(values) == n)
+    @::out(@::capacity(values))

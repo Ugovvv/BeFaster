@@ -1,0 +1,62 @@
+enum Message { Text(String), Code(i32), Empty }
+
+fn read_size(path: str): Result<i32,i32>:
+    val body = try @::try_read_file(path)
+    ret Result<i32,i32>::Ok(@::bytes(body))
+
+fn load(good: bool): Result<String,String>:
+    val value = String("payload")
+    if good:
+        ret Result<String,String>::Ok(move value)
+    ret Result<String,String>::Err(move value)
+
+fn relay(good: bool): Result<i32,String>:
+    val record = load(good)
+    val text = try record
+    ret Result<i32,String>::Ok(@::bytes(text))
+
+fn forward(): Result<i32,String>:
+    val r = relay(false)
+    ret r
+
+fn main():
+    val success = relay(true)
+    match success:
+        Ok(n):
+            assert(n == 7)
+        _:
+            assert(false)
+    val failure = forward()
+    match failure:
+        Err(s):
+            assert(@::bytes(s) == 7)
+        _:
+            assert(false)
+    val result = read_size("missing-file-13.bfster")
+    match result:
+        Err(code):
+            assert(code == 10)
+        _:
+            assert(false)
+    val source = String("Olá")
+    val message = Message::Text(move source)
+    val moved = move message
+    match moved:
+        Text(body):
+            assert(@::chars(body) == 3)
+        _:
+            assert(false)
+    val other = Message::Code(88)
+    match other:
+        Code(n):
+            assert(n == 88)
+        _:
+            assert(false)
+    val text = @::try_clone("hello")
+    match text:
+        Ok(s):
+            assert(@::bytes(s) == 5)
+        _:
+            assert(false)
+    val bytes = @::as_bytes("ação")
+    assert(@::length(bytes) == 6 && @::octet(bytes, 0) == 97)

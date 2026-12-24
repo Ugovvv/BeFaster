@@ -1,0 +1,19 @@
+fn early(x: Gc):
+    val y = x
+    for i in 0..200:
+        val node = @::gc(i)
+        if i < 100:
+            cont
+        @::link(y, node)
+        if i == 100:
+            brk
+    ret
+
+fn main():
+    val x = @::gc(42)
+    early(x)
+    @::collect()
+    assert(@::live() == 2)
+    assert(@::reclaimed() == 100)
+    @::clear_links(x)
+    assert(@::collect() == 1)

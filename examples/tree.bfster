@@ -1,0 +1,20 @@
+fn expand(parent: Gc, depth: i32):
+    if depth == 0:
+        ret
+    for side in 0..2:
+        val child = @::gc(1)
+        @::link(parent, child)
+        expand(child, depth - 1)
+
+fn size(node: Gc): i32:
+    mut total = @::value(node)
+    for i in 0..@::edges(node):
+        val child = @::edge(node, i)
+        total += size(child)
+    ret total
+
+fn main():
+    val root = @::gc(1)
+    expand(root, 10)
+    assert(size(root) == 2047)
+    @::out(@::live())

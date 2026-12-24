@@ -1,0 +1,11 @@
+fn classify(age: i32):
+    if age >= 18:
+        @::out("Idade")
+        @::out(age)
+        @::out("Maior de idade")
+    <<> else:
+        @::out[3]("Menor de idade")
+
+fn main():
+    classify(15)
+    classify(20)

@@ -1,0 +1,16 @@
+fn main():
+    mut v: Vec<i32> = [0, 1, 2]
+    val mid: &mut i32[] = &mut v[1..3]
+    for i in 0..@::count(mid):
+        mid[i] *= 3
+    @::push(&mut v, 9)
+    val first = &v[0..2]
+    val last = &v[2..4]
+    assert(first[1] + last[0] == last[1])
+    val moved = move v
+    assert(@::count(moved) == 4)
+    val name = String("BeFaster")
+    val borrow = &name
+    val copy = clone(borrow)
+    val owned = move name
+    assert(owned == copy)

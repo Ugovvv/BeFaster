@@ -1,0 +1,9 @@
+use std::graph
+fn main():
+    val offsets = [0, 2, 3, 4, 4, 4]
+    val edges = [1, 2, 0, 3]
+    mut dist = [0; 5]
+    assert(graph::bfs(&offsets, &edges, 0, &mut dist) == 4)
+    assert(dist[3] == 2 && dist[4] == -1)
+    graph::indegrees(&edges, &mut dist)
+    assert(dist[0] == 1 && dist[3] == 1 && dist[4] == 0)

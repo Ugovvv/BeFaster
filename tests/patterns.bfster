@@ -1,0 +1,80 @@
+enum Event { Number(i32), Quit }
+struct Label { text: String }
+struct Envelope { label: Label, size: i32 }
+struct Pair<T> { a: T, b: T }
+
+fn twice<T>(x: T): T:
+    ret x + x
+
+fn decode(text: str): i32:
+    val result: Result<i32,i32> = @::parse_i32(text)
+    match result:
+        Ok(n):
+            ret n
+        Err(code):
+            ret -code
+
+fn add(text: str): Result<i32,i32>:
+    val n = try @::parse_i32(text)
+    ret Result<i32,i32>::Ok(n + 1)
+
+fn present(x: Option<i32>): Option<bool>:
+    val n = try x
+    ret Option<bool>::Some(n > 0)
+
+fn main():
+    val good = add("41")
+    match good:
+        Ok(n):
+            assert(n == 42)
+        _:
+            assert(false)
+    val bad = add("2147483648")
+    match bad:
+        Err(code):
+            assert(code == 2)
+        _:
+            assert(false)
+    val none = present(Option<i32>::None)
+    match none:
+        None:
+            assert(true)
+        _:
+            assert(false)
+    val yes = present(Option<i32>::Some(1))
+    match yes:
+        Some(flag):
+            assert(flag)
+        _:
+            assert(false)
+    assert(decode("123") == 123 && decode("-2147483648") == -2147483648)
+    assert(decode("abc") == -1 && decode("2147483648") == -2)
+    val p = Pair<i32>(twice<i32>(21), 1)
+    assert(p.a == 42 && twice<f64>(1.25) == 2.5)
+    val e = Event::Number(p.a)
+    match e:
+        Number(n):
+            assert(n == 42)
+        Quit:
+            assert(false)
+    val choice = Option<i32>::Some(p.b)
+    match choice:
+        Some(v):
+            assert(v == 1)
+        None:
+            assert(false)
+    val nested = Result<Option<i32>,i32>::Ok(choice)
+    match nested:
+        Ok(maybe):
+            match maybe:
+                Some(value):
+                    assert(value == 1)
+                _:
+                    assert(false)
+        Err(code):
+            assert(false)
+    val name = String("item")
+    val inner: Label = Label(move name)
+    val outer: Envelope = Envelope(move inner, 1)
+    val final = move outer
+    assert(@::chars(final.label.text) == 4 && final.size == 1)

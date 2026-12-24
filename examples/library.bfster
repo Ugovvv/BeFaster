@@ -1,0 +1,16 @@
+use std::array
+use std::math
+use std::search
+use std::stats
+
+fn main():
+    mut samples = [7, 2, 4, 1, 7, 3]
+    array::sort(&mut samples)
+    assert(array::sorted(&samples))
+    val index = search::binary(&samples, 7)
+    @::out("Primeira ocorrência", index)
+    @::out("Intervalo", stats::min(&samples), stats::max(&samples))
+    @::out("Soma", stats::sum(&samples))
+    @::out("Raiz inteira", math::isqrt(1_000_000))
+    val measures = [2.0, 4.0, 6.0]
+    @::out("Média", stats::mean(&measures))

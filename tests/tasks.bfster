@@ -1,0 +1,19 @@
+fn square(x: i32): i32:
+    ret x * x
+
+fn discard():
+    val work = @::channel(2)
+    assert(@::spawn(work, 11, square))
+
+fn main():
+    @::pool(3)
+    val work = @::channel(32)
+    for block in 0..100:
+        for i in 0..32:
+            assert(@::spawn(work, i, square))
+        assert(!@::send(work, 42) && @::pending(work) == 32)
+        for i in 0..32:
+            assert(@::await(work) == i * i)
+    assert(@::pending(work) == 0 && @::send(work, -1))
+    assert(@::await(work) == -1)
+    discard()

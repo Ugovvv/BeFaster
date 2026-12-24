@@ -1,0 +1,10 @@
+fn main():
+    val samples = [1, 4, 7, 4, 0, 4, 1]
+    mut bins: Vec<i32> = []
+    for i in 0..@::count(samples):
+        val x = samples[i]
+        if x >= @::count(bins):
+            @::resize(&mut bins, x + 1, 0)
+        bins[x] += 1
+    assert(bins[4] == 3 && bins[6] == 0)
+    @::out(bins[4])

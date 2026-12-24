@@ -1,0 +1,24 @@
+use std::math
+use std::stats
+use std::array
+use std::search
+
+fn main():
+    assert(math::abs(-42) == 42 && math::pow(2, 10) == 1024)
+    assert(math::clamp(1, 5, 9) == 5 && math::sign(-7) == -1)
+    assert(math::isqrt(0) == 0 && math::isqrt(2147483647) == 46340)
+    mut data = [3, 1, 5, -2, 5, 8, -2]
+    array::sort(&mut data)
+    assert(array::sorted(&data))
+    assert(search::find(&data, 9) == -1 && search::binary(&data, 5) == 4)
+    assert(stats::count(&data, 5) == 2 && stats::sum(&data) == 18)
+    array::reverse(&mut data)
+    assert(data[0] == 8 && data[6] == -2)
+    array::fill(&mut data, 2)
+    array::prefix_sum(&mut data)
+    assert(data[6] == 14)
+    val f = [1.0, 2.0, 3.0, 4.0]
+    assert(stats::mean(&f) == 2.5 && stats::variance(&f) == 1.25)
+    mut empty: i32[] = []
+    array::sort(&mut empty)
+    assert(search::binary(&empty, 5) == -1)

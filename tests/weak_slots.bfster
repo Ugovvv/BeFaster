@@ -1,0 +1,21 @@
+fn remember(parent: Gc, index: i32): Weak:
+    val item = @::edge(parent, index)
+    ret @::weak(item)
+
+fn main():
+    val parent = @::gc(0)
+    for i in 0..1000:
+        val item = @::gc(i)
+        @::link(parent, item)
+        val w = @::weak(item)
+        assert(w == @::weak(item))
+    val first = remember(parent, 0)
+    val last = remember(parent, 999)
+    @::unlink(parent, 0)
+    assert(@::collect() == 1 && !@::alive(first))
+    for i in 0..1000:
+        val item = @::gc(i)
+        val w = @::weak(item)
+        assert(w != first && @::alive(w) && !@::alive(first))
+    val end = @::upgrade(last)
+    assert(@::value(end) == 999)

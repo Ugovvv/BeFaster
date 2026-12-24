@@ -1,0 +1,14 @@
+// Entregar uma mensagem e recuperar o buffer original.
+fn send(queue: Gc):
+    val text = String("Olá, BeFaster!")
+    val message = @::adopt(move text)
+    @::link(queue, message)
+
+fn main():
+    val inbox = @::gc(0)
+    send(inbox)
+    val first = @::edge(inbox, 0)
+    @::unlink(inbox, 0)
+    val received = @::take_text(first)
+    assert(!@::has_text(first))
+    @::out(received)

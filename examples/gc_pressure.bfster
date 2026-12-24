@@ -1,0 +1,11 @@
+// Para medir o custo de ciclos pequenos, use bfster run --stats.
+fn main():
+    val n = @::arg(0, 100000)
+    for i in 0..n:
+        val a = @::gc(i)
+        val b = @::gc(i)
+        @::link(a, b)
+        @::link(b, a)
+    @::collect()
+    assert(@::live() == 0)
+    @::out(@::reclaimed())

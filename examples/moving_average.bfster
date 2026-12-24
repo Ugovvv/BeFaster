@@ -1,0 +1,14 @@
+fn mean(data: &f64[]): f64:
+    mut sum = 0.0
+    for i in 0..@::count(data):
+        sum += data[i]
+    ret sum / 3.0
+
+fn main():
+    mut window: Vec<f64> = []
+    val data = [2.0, 3.0, 4.0, 8.0, 0.0]
+    for i in 0..@::count(data):
+        @::push(&mut window, data[i])
+        if @::count(window) == 3:
+            @::out(mean(&window))
+            @::remove(&mut window, 0)

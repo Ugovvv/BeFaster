@@ -1,0 +1,17 @@
+enum State { Ready, Busy }
+struct Point { x: i32, y: i32 }
+struct Packet:
+    name: String
+    state: State
+    size: i32
+
+fn translate(p: Point): Point:
+    ret Point(p.x + 1, p.y + 1)
+
+fn main():
+    val point = translate(Point(1, 2))
+    assert(point.x == 2 && point.y == 3)
+    val s = String("payload")
+    val p: Packet = Packet(move s, State::Ready, point.y)
+    val q = move p
+    assert(@::chars(q.name) == 7 && q.state != State::Busy && q.size == 3)

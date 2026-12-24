@@ -1,0 +1,9 @@
+fn main():
+    val mask = 0xff
+    val bits = 0b1111_1111
+    assert(mask == bits && mask == 0o377)
+    val scale = 1.25e-2
+    for i in 1..=3:
+        @::write("amostra[", i, "] = ")
+        @::out(scale)
+    @::out("total", 1_024)

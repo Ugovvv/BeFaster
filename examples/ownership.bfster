@@ -1,0 +1,10 @@
+fn print_name(name: &String):
+    @::out(name)
+
+fn main():
+    val original: String = String("BeFaster")
+    print_name(&original)
+    val copy = clone(original)
+    val other = move original
+    assert(other == copy)
+    print_name(&other)

@@ -1,0 +1,16 @@
+fn cycle():
+    val a = @::gc(1)
+    val b = @::gc(2)
+    @::link(a, b)
+    @::link(b, a)
+    @::link(a, a)
+    assert(@::collect() == 0)
+    assert(@::edges(a) == 2)
+
+fn main():
+    cycle()
+    assert(@::live() == 2)
+    assert(@::collect() == 2)
+    assert(@::gc_bytes() == 0)
+    assert(@::collect() == 0)
+    assert(@::reclaimed() == 2)

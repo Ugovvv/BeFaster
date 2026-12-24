@@ -1,0 +1,20 @@
+// Dois trechos bidirecionais, com uma estação em comum.
+fn connect(a: Gc, b: Gc):
+    @::link(a, b)
+    @::link(b, a)
+
+fn create(hub: Gc):
+    val north = @::gc(10)
+    val south = @::gc(20)
+    connect(north, hub)
+    connect(hub, south)
+
+fn main():
+    val hub = @::gc(0)
+    create(hub)
+    assert(@::collect() == 0)
+    for i in 0..@::edges(hub):
+        val station = @::edge(hub, i)
+        @::out(@::value(station))
+    @::clear_links(hub)
+    assert(@::collect() == 2)

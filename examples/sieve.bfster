@@ -1,0 +1,25 @@
+// Conta os primos estritamente menores que o primeiro argumento.
+fn mark(composite: &mut bool[]):
+    val limit = @::count(composite)
+    mut p = 2
+    while p <= (limit - 1) / p:
+        if !composite[p]:
+            mut multiple = p * p
+            while multiple < limit:
+                composite[multiple] = true
+                multiple += p
+        p += 1
+
+fn count_primes(composite: &bool[]): i32:
+    mut count = 0
+    for i in 2..@::count(composite):
+        if !composite[i]:
+            count += 1
+    ret count
+
+fn main():
+    val limit = @::arg(0, 1000000)
+    assert(limit >= 0 && limit <= 100000000)
+    mut composite = [false; limit]
+    mark(&mut composite)
+    @::out(count_primes(&composite))

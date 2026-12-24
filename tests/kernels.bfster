@@ -1,0 +1,37 @@
+use std::matrix
+
+fn exercise(m: i32, k: i32, n: i32):
+    mut a = [0.5; m * k]
+    mut b = [1.5; k * n]
+    mut d = [100.0; m * n]
+    mut x = [0; m * k]
+    mut y = [0; k * n]
+    mut z = [100; m * n]
+    for i in 0..@::count(a):
+        x[i] = i % 11 - 5
+        if i % 7 == 0:
+            a[i] = -2.25
+    for i in 0..@::count(b):
+        y[i] = i % 13 - 6
+        if i % 5 == 0:
+            b[i] = 4.5
+    matrix::multiply_f64(&a, &b, &mut d, m, k, n)
+    matrix::multiply(&x, &y, &mut z, m, k, n)
+    for row in 0..m:
+        for col in 0..n:
+            mut f = 0.0
+            mut v = 0
+            for p in 0..k:
+                f += a[row * k + p] * b[p * n + col]
+                v += x[row * k + p] * y[p * n + col]
+            assert(f == d[row * n + col] && v == z[row * n + col])
+
+fn main():
+    exercise(0, 4, 5)
+    exercise(4, 0, 8)
+    exercise(5, 7, 0)
+    exercise(10, 129, 165)
+    for i in 1..98:
+        exercise(i % 9 + 1, i * 13 % 70, i * 17 % 90)
+    assert(@::words("a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a") == 36)
+    @::out("kernels OK")

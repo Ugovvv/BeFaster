@@ -1,0 +1,17 @@
+fn transfer():
+    val s = String("ação")
+    val node = @::adopt(move s)
+    val alias = node
+    val copied = @::copy_text(node)
+    val taken = @::take_text(alias)
+    assert(!@::has_text(node))
+    assert(taken == copied)
+    assert(@::collect() == 0)
+    val child = @::adopt(move taken)
+    @::link(node, child)
+    @::link(child, node)
+
+fn main():
+    transfer()
+    assert(@::collect() == 2)
+    assert(@::gc_bytes() == 0)

@@ -1,0 +1,14 @@
+fn remember(store: Gc): Weak:
+    val item = @::gc(42)
+    @::link(store, item)
+    ret @::weak(item)
+
+fn main():
+    val store = @::gc(0)
+    val key = remember(store)
+    if @::alive(key):
+        val hit = @::upgrade(key)
+        @::out(@::value(hit))
+    @::clear_links(store)
+    @::collect()
+    @::out(@::alive(key))

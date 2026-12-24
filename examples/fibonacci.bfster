@@ -1,0 +1,11 @@
+fn fib(n: i32): i64:
+    if n < 2:
+        val small: i64 = 0
+        if n == 0:
+            ret small
+        else:
+            ret 1
+    ret fib(n - 1) + fib(n - 2)
+
+fn main():
+    @::out(fib(20))

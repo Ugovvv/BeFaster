@@ -1,0 +1,43 @@
+fn calc(x: i32): i32:
+    mut n = x
+    for j in 0..2000:
+        n = (n * 3 + 7) % 100003
+    ret n
+
+fn main():
+    val ready = @::try_pool(2)
+    match ready:
+        Ok(n):
+            assert(n == 2)
+        _:
+            assert(false)
+    val a = @::channel(256)
+    val b = @::channel(256)
+    for i in 0..256:
+        assert(@::spawn(a, i, calc))
+        assert(@::spawn(b, i, calc))
+    val count = @::cancel(a)
+    mut skipped = 0
+    for i in 0..256:
+        val result = @::receive(a, -1)
+        match result:
+            Ok(n):
+                assert(n == calc(i))
+            Err(code):
+                assert(code == 22)
+                skipped += 1
+        assert(@::await(b) == calc(i))
+    assert(count == skipped && @::pending(a) == 0)
+    val empty = @::receive(a, 0)
+    match empty:
+        Err(code):
+            assert(code == 20)
+        _:
+            assert(false)
+    assert(@::send(a, 9))
+    val last = @::receive(a, 100)
+    match last:
+        Ok(n):
+            assert(n == 9)
+        _:
+            assert(false)

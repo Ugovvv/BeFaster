@@ -1,0 +1,11 @@
+fn double(i: i32): i32:
+    ret i * 2
+fn positive(i: i32): bool:
+    ret i > 0
+fn main():
+    assert(@::parallel_sum(0, 100000, 4, double) == 9999900000)
+    assert(@::parallel_sum(-10, 11, 2, double) == 0)
+    assert(@::parallel_any(-5, 7, 2, positive))
+    assert(!@::parallel_all(-5, 7, 2, positive))
+    assert(@::parallel_all(0, 0, 4, positive))
+    assert(@::parallel_all(1, 20000, 4, positive))

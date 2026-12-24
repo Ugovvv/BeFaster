@@ -1,0 +1,22 @@
+fn main():
+    val parent = @::gc(0)
+    if true:
+        val child = @::gc(99)
+        @::link(parent, child)
+    val weak = observe(parent)
+    if @::alive(weak):
+        val pinned = @::upgrade(weak)
+        @::clear_links(parent)
+        assert(@::collect() == 0)
+        assert(@::value(pinned) == 99)
+    assert(@::collect() == 1)
+    for i in 0..300:
+        val next = @::gc(i)
+        assert(!@::alive(weak))
+    assert(@::collections() > 2)
+    @::collect()
+    assert(@::live() == 1)
+
+fn observe(parent: Gc): Weak:
+    val child = @::edge(parent, 0)
+    ret @::weak(child)

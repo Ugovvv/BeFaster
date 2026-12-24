@@ -1,0 +1,16 @@
+fn main():
+    val root = @::gc(1)
+    val bytes = @::gc_bytes()
+    for i in 0..1000:
+        val child = @::gc(i)
+        @::link(root, child)
+        @::link(child, root)
+    for i in 0..500:
+        @::unlink(root, i)
+    assert(@::collect() == 500)
+    assert(@::gc_bytes() > bytes)
+    for i in 0..500:
+        val odd = @::edge(root, i)
+        assert(@::value(odd) == 2 * i + 1)
+    @::clear_links(root)
+    assert(@::collect() == 500)

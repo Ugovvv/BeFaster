@@ -1,0 +1,20 @@
+fn sort(values: &mut i32[], writes: &mut i32):
+    for i in 1..@::count(values):
+        val key = values[i]
+        mut j = i
+        while j > 0 && values[j - 1] > key:
+            values[j] = values[j - 1]
+            *writes += 1
+            j -= 1
+        values[j] = key
+        *writes += 1
+
+fn main():
+    mut numbers: i32[] = [9, 3, 7, -1, 5, 3]
+    mut writes = 0
+    sort(&mut numbers, &mut writes)
+    val ordered = move numbers
+    for i in 0..@::count(ordered):
+        @::out(ordered[i])
+    @::out("Escritas")
+    @::out(writes)

@@ -1,0 +1,15 @@
+fn attach(a: Gc, b: Gc):
+    val common = @::gc(10)
+    @::link(a, common)
+    @::link(b, common)
+
+fn main():
+    val a = @::gc(0)
+    val b = @::gc(0)
+    attach(a, b)
+    val through_a = @::edge(a, 0)
+    @::set(through_a, 42)
+    @::clear_links(a)
+    val through_b = @::edge(b, 0)
+    assert(through_a == through_b)
+    @::out(@::value(through_b))

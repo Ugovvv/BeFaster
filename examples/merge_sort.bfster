@@ -1,0 +1,33 @@
+// Ordenação estável com um único buffer auxiliar compartilhado entre chamadas.
+fn merge_sort(xs: &mut i32[], scratch: &mut i32[]):
+    val n = @::count(xs)
+    if n < 2:
+        ret
+    val mid = n / 2
+    merge_sort(&mut xs[0..mid], &mut scratch[0..mid])
+    merge_sort(&mut xs[mid..n], &mut scratch[mid..n])
+    mut left = 0
+    mut right = mid
+    for i in 0..n:
+        if right == n || (left < mid && xs[left] <= xs[right]):
+            scratch[i] = xs[left]
+            left += 1
+        else:
+            scratch[i] = xs[right]
+            right += 1
+    for i in 0..@::count(xs):
+        xs[i] = scratch[i]
+
+fn main():
+    val n = @::arg(0, 200000)
+    assert(n >= 0 && n <= 10000000)
+    mut data = [0; n]
+    mut scratch = [0; n]
+    for i in 0..@::count(data):
+        data[i] = i * 97 % 65521
+    merge_sort(&mut data, &mut scratch)
+    mut checksum = 0
+    for i in 0..@::count(data):
+        assert(i == 0 || data[i - 1] <= data[i])
+        checksum = (checksum * 31 + data[i]) % 1000003
+    @::out(checksum)

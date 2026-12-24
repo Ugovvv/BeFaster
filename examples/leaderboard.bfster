@@ -1,0 +1,12 @@
+fn main():
+    val scores = [120, 98, 145, 200, 125]
+    mut best: Vec<i32> = []
+    for i in 0..@::count(scores):
+        mut j = 0
+        while j < @::count(best) && best[j] > scores[i]:
+            j += 1
+        @::insert(&mut best, j, scores[i])
+        @::truncate(&mut best, 3)
+    assert(best[2] == 125)
+    for i in 0..@::count(best):
+        @::out(best[i])
