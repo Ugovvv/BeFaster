@@ -77,6 +77,10 @@ fn nested_paths_observe_parents_and_last_use() {
     ] {
         analyze(&format!("{pre}{body}}}")).unwrap();
     }
+    reject(
+        &format!("{pre}both(&mut r.p.x[0..1],&mut r.q.y)}}"),
+        "fatia requer array",
+    );
     reject(&format!("{pre}r=R(P(3,4),P(5,6))}}"), "campo escalar");
     reject(
         "struct P{x:i32} fn main(){val p=P(2);p.x=3}",

@@ -752,6 +752,9 @@ impl Checker {
             return Err(t.err("empréstimo requer nome local"));
         }
         if t.text.contains('.') {
+            if !matches!(a.kind, ast::Kind::Atom) {
+                return Err(t.err("fatia requer array, o campo não é um array"));
+            }
             let (root, field) = self.field(t, exclusive)?;
             if field.ty == Type::Borrow && !exclusive {
                 return Ok((field.ty, field.kind));
