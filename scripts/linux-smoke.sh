@@ -14,7 +14,7 @@ chmod +x bfup
 ./bfup install
 ./bfup verify
 [[ "$(./bfup run version)" == "bfster $version" ]]
-for src in tests/{patterns,recover,tasks,cancel,kernels,results13}.bfster; do
+for src in tests/{patterns,recover,tasks,cancel,kernels,results13,regions}.bfster; do
     ./bfup run run "$src" --release --no-gc --stats
 done
 [[ "$(./bfup run run benchmarks/beta13/matrix.bfster --release -- 385)" == 342399750 ]]
@@ -28,8 +28,8 @@ printf 'use pkg::base\nfn main(){@::out(base::answer())}\n' >main.bfster
 cp main.bfster offline/main.bfster
 (cd offline && ../bfup run pkg verify && test "$(../bfup run run main.bfster --release)" = 42)
 ./bfup run doc tests/results13.bfster | grep 'fn read_size'
-if ./bfup list | grep -q '0.1.3-beta '; then
-    ./bfup install 0.1.3-beta
+if ./bfup list | grep -q '0.1.3 '; then
+    ./bfup install 0.1.3
     ./bfup rollback
     test "$(./bfup run version)" = "bfster $version"
 fi

@@ -4,7 +4,7 @@ set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 bf=target/release/bfster
-for name in kernels cancel results13; do
+for name in kernels cancel results13 regions; do
     "$bf" build "tests/$name.bfster" --emit-c --release > "$tmp/$name.c"
     gcc -std=c11 -ffp-contract=off -DBF_PORTABLE -mno-avx -mno-avx2 -O3 -pthread "$tmp/$name.c" -o "$tmp/portable"
     "$tmp/portable"

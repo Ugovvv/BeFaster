@@ -20,7 +20,7 @@ jobs:
       - run: HOST_CC=clang bash scripts/bootstrap-clean.sh
       - run: CC=clang bash scripts/selfhost.sh --from-c
       - run: python3 tests/matrix13.py
-      - run: cargo test --features reference-core --locked --test native
+      - run: cargo test --features reference-core --locked
       - run: target/release/bfster test compiler --release
       - run: cargo test --release --locked
       - run: bash tests/sanitize.sh
@@ -42,6 +42,7 @@ jobs:
       - run: target/release/bfster run tests/cancel.bfster --release
       - run: target/release/bfster run tests/kernels.bfster --release
       - run: target/release/bfster run tests/results13.bfster --release
+      - run: target/release/bfster run tests/regions.bfster --release
       - run: python3 tests/matrix13.py
   windows:
     runs-on: windows-latest
@@ -60,4 +61,5 @@ jobs:
           target/release/bfster run tests/cancel.bfster --release
           target/release/bfster run tests/kernels.bfster --release
           target/release/bfster run tests/results13.bfster --release
+          target/release/bfster run tests/regions.bfster --release
           target/release/bfster run benchmarks/beta13/matrix.bfster --release -- 224 | tr -d '\r' | grep -x 67435424

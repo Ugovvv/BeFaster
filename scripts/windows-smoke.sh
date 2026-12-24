@@ -12,7 +12,7 @@ tool=./bfup.exe
 wine "$tool" install
 wine "$tool" run version
 wine "$tool" verify
-for src in tests/patterns.bfster tests/recover.bfster tests/tasks.bfster tests/cancel.bfster tests/kernels.bfster tests/results13.bfster benchmarks/beta13/matrix.bfster; do
+for src in tests/patterns.bfster tests/recover.bfster tests/tasks.bfster tests/cancel.bfster tests/kernels.bfster tests/results13.bfster tests/regions.bfster benchmarks/beta13/matrix.bfster; do
     wine "$tool" run check "$src"
     wine "$tool" run build --release --emit-c "$src" | tr -d '\r' |
         x86_64-w64-mingw32-gcc -std=c11 -pthread -static -O3 -x c - -o "$tmp/run.exe"
