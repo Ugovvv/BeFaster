@@ -14,8 +14,8 @@ for module in ("core", "bfup"):
     c = re.sub(r"static \w+ bfcore_main\(void\);.*?\n","",c)
     c = re.split(r"static \w+ bfcore_main\(void\) \{",c)[0]
     if module in ("core","bfup"):
-        c = re.sub(r"static int32_t bfcore_(scan|token_info|declaration|assemble|layout|postfix|api|linear|ownership|loan|binary_rule|plan|status)\(",r"int32_t bfcore_\1(",c)
-    expected = ("scan token_info declaration assemble layout postfix api linear ownership loan binary_rule"
+        c = re.sub(r"static int32_t bfcore_(scan|token_info|declaration|assemble|layout|postfix|api|linear|ownership|loan|overlap|binary_rule|plan|status)\(",r"int32_t bfcore_\1(",c)
+    expected = ("scan token_info declaration assemble layout postfix api linear ownership loan overlap binary_rule"
                 if module == "core" else "plan status")
     for symbol in expected.split():
         if not re.search(rf"(?m)^int32_t bfcore_{symbol}\([^;]*\) \{{",c):

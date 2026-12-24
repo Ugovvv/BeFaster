@@ -217,9 +217,14 @@ impl Emitter {
                 self.line(&format!("v{id}=NULL;"));
                 return tmp;
             }
-            Kind::Field(id, path) => path
-                .iter()
-                .fold(format!("v{id}"), |s, i| format!("{s}.m{i}")),
+            Kind::Field(..) => {
+                let field = self.place(e);
+                if matches!(e.ty, Type::Ref(..)) {
+                    format!("&{field}")
+                } else {
+                    field
+                }
+            }
             Kind::Variant(i, payload) => {
                 let mut init = format!(".m0={i}");
                 if let Some(v) = payload {
@@ -352,6 +357,9 @@ impl Emitter {
     }
     fn place(&mut self, dest: &Expr) -> String {
         match &dest.kind {
+            Kind::Field(id, path) => path
+                .iter()
+                .fold(format!("v{id}"), |s, i| format!("{s}.m{i}")),
             Kind::Deref(id) => format!("(*v{id})"),
             Kind::Index(id, index) => {
                 let i = self.expr(index);

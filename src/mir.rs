@@ -2,7 +2,7 @@
 //! effects. Numeric values remain in HIR until native code generation.
 use crate::{
     Result,
-    hir::{self, Expr, Id, Kind, Literal, Stmt},
+    hir::{self, Expr, Id, Kind, Literal, Region, Stmt},
     lexer::Token,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,7 +12,7 @@ use std::fmt::Write;
 enum Op {
     Init(Id),
     Loan(Id, Id, bool),
-    Access(Id, usize, bool),
+    Access(Id, usize, bool, Region),
     Intrinsic(String),
     Read(Id, usize),
     Move(Id, Id, usize),
@@ -37,7 +37,7 @@ struct Block {
 pub struct Graph {
     pub(crate) gc_site: Option<usize>,
     blocks: Vec<Block>,
-    loans: BTreeMap<Id, (Id, bool)>,
+    loans: BTreeMap<Id, (Id, bool, Region)>,
 }
 
 #[derive(Clone, Copy)]
@@ -81,7 +81,7 @@ impl Builder {
             }
             Kind::TakeString(id, _) => {
                 self.emit(Op::Read(*id, e.pos));
-                self.emit(Op::Access(*id, e.pos, true));
+                self.emit(Op::Access(*id, e.pos, true, Region::default()));
             }
             Kind::ParseInt(x) => self.expr(x),
             Kind::Record(items) => {
@@ -90,26 +90,27 @@ impl Builder {
                 }
             }
             Kind::Transfer(id) => {
-                self.emit(Op::Access(*id, e.pos, true));
+                self.emit(Op::Access(*id, e.pos, true, Region::default()));
                 self.emit(Op::Move(*id, e.pos, e.pos));
             }
             Kind::Field(id, _) => {
+                self.emit(Op::Access(*id, e.pos, e.ty.exclusive(), e.region()));
                 self.emit(Op::Read(*id, e.pos));
             }
             Kind::Literal(_) => (),
             Kind::Deref(id) | Kind::Address(id) => {
-                self.emit(Op::Access(*id, e.pos, e.ty.exclusive()))
+                self.emit(Op::Access(*id, e.pos, e.ty.exclusive(), e.region()))
             }
             Kind::Capacity(arr) => self.expr(arr),
             Kind::Len(arr) => self.expr(arr),
             Kind::Slice(id, a, z) => {
-                self.emit(Op::Access(*id, e.pos, e.ty.exclusive()));
+                self.emit(Op::Access(*id, e.pos, e.ty.exclusive(), e.region()));
                 self.emit(Op::Read(*id, e.pos));
                 self.expr(a);
                 self.expr(z)
             }
             Kind::Index(id, i) => {
-                self.emit(Op::Access(*id, e.pos, e.ty.exclusive()));
+                self.emit(Op::Access(*id, e.pos, e.ty.exclusive(), e.region()));
                 self.emit(Op::Read(*id, e.pos));
                 self.expr(i)
             }
@@ -119,7 +120,7 @@ impl Builder {
                 self.expr(d)
             }
             Kind::Local(id) => {
-                self.emit(Op::Access(*id, e.pos, e.ty.exclusive()));
+                self.emit(Op::Access(*id, e.pos, e.ty.exclusive(), e.region()));
                 if e.ty.tracked() {
                     self.emit(Op::Read(*id, e.pos))
                 }
@@ -161,7 +162,7 @@ impl Builder {
                 }
                 if matches!(*name, "scaled_add" | "matmul" | "matmul_f64") {
                     for a in args.iter().take_while(|a| a.ty.borrowed()) {
-                        self.emit(Op::Access(origin(a), a.pos, a.ty.exclusive()));
+                        self.emit(Op::Access(a.origin(), a.pos, a.ty.exclusive(), a.region()));
                     }
                 }
                 self.emit(Op::Intrinsic(name.to_string()));
@@ -173,7 +174,12 @@ impl Builder {
                 // A reference passed first is still needed while computing
                 // all later arguments, even across short-circuit branches.
                 for arg in args.iter().filter(|x| x.ty.borrowed()) {
-                    self.emit(Op::Access(origin(arg), arg.pos, arg.ty.exclusive()));
+                    self.emit(Op::Access(
+                        arg.origin(),
+                        arg.pos,
+                        arg.ty.exclusive(),
+                        arg.region(),
+                    ));
                 }
                 self.emit(Op::Call(*f));
             }
@@ -208,10 +214,11 @@ impl Builder {
                 Stmt::Write(target, _, rhs) => {
                     self.expr(target);
                     self.expr(rhs);
-                    let (Kind::Index(id, _) | Kind::Deref(id)) = target.kind else {
+                    let (Kind::Index(id, _) | Kind::Deref(id) | Kind::Field(id, _)) = target.kind
+                    else {
                         unreachable!()
                     };
-                    self.emit(Op::Access(id, target.pos, true));
+                    self.emit(Op::Access(id, target.pos, true, target.region()));
                 }
                 Stmt::VectorOp {
                     owner,
@@ -224,11 +231,11 @@ impl Builder {
                         self.expr(arg)
                     }
                     self.emit(Op::Read(*owner, *pos));
-                    self.emit(Op::Access(*owner, *pos, true));
+                    self.emit(Op::Access(*owner, *pos, true, Region::default()));
                     self.emit(Op::Intrinsic(op.clone()));
                 }
                 Stmt::Adopt(id, from, pos) | Stmt::Move(id, from, pos, _) => {
-                    self.emit(Op::Access(*from, *pos, true));
+                    self.emit(Op::Access(*from, *pos, true, Region::default()));
                     if matches!(s, Stmt::Adopt(..)) {
                         self.graph.gc_site.get_or_insert(*pos);
                         self.emit(Op::Intrinsic("adopt".into()))
@@ -239,8 +246,10 @@ impl Builder {
                 Stmt::Let(id, e) => {
                     self.expr(e);
                     if e.ty.borrowed() {
-                        let owner = origin(e);
-                        self.graph.loans.insert(*id, (owner, e.ty.exclusive()));
+                        let owner = e.origin();
+                        self.graph
+                            .loans
+                            .insert(*id, (owner, e.ty.exclusive(), e.region()));
                         self.emit(Op::Loan(*id, owner, e.ty.exclusive()));
                     }
                     if e.ty.tracked() {
@@ -250,7 +259,7 @@ impl Builder {
                 }
                 Stmt::Store(id, e) => {
                     self.expr(e);
-                    self.emit(Op::Access(*id, e.pos, true));
+                    self.emit(Op::Access(*id, e.pos, true, Region::default()));
                 }
                 Stmt::Assert(e) | Stmt::Eval(e) => self.expr(e),
                 Stmt::Out(args, _) => {
@@ -333,12 +342,6 @@ impl Builder {
     }
 }
 
-fn origin(e: &Expr) -> Id {
-    match e.kind {
-        Kind::Address(id) | Kind::Local(id) | Kind::Slice(id, ..) | Kind::Field(id, _) => id,
-        _ => unreachable!(),
-    }
-}
 type Live = BTreeSet<Id>;
 impl Graph {
     pub fn lower(body: &hir::Block) -> Self {
@@ -360,6 +363,9 @@ impl Graph {
         dump: bool,
     ) -> Result<Vec<Option<Live>>> {
         let mut cfg = vec![];
+        // Zero indexes the whole owner. Negative keys encode exclusive
+        // access as -offset-1. Projection storage is only needed for loans.
+        let mut areas = vec![0];
         let mut ops = vec![];
         let mut ids = Live::new();
         if dump {
@@ -385,7 +391,25 @@ impl Graph {
                     Op::Read(id, pos) => [3, id, 0, pos],
                     Op::DropIfLive(id) => [4, id, 0, 0],
                     Op::Loan(id, ..) => [5, id, 0, 0],
-                    Op::Access(id, pos, w) => [6, id, w as usize, pos],
+                    Op::Access(id, pos, w, ref area) => {
+                        let offset = if self.loans.is_empty() || area.data() == [0] {
+                            0
+                        } else {
+                            let offset = areas.len();
+                            areas.extend_from_slice(area.data());
+                            if areas.len() >= i32::MAX as usize {
+                                return Err(Token::new(pos, "").err("MIR grande demais"));
+                            }
+                            offset as i32
+                        };
+                        let key = if w { -offset - 1 } else { offset };
+                        let to_i32 = |v: usize| {
+                            i32::try_from(v)
+                                .map_err(|_| Token::new(pos, "").err("MIR grande demais"))
+                        };
+                        ops.extend([6, to_i32(id)?, key, to_i32(pos)?]);
+                        continue;
+                    }
                     _ => continue,
                 };
                 for v in row {
@@ -446,7 +470,7 @@ impl Graph {
                 }
             }
         }
-        for (&alias, &(owner, exclusive)) in &self.loans {
+        for (&alias, &(owner, exclusive, ref region)) in &self.loans {
             for (state, input) in states.iter_mut().zip(&inputs) {
                 *state = input.is_some() as i32;
             }
@@ -457,6 +481,7 @@ impl Graph {
                 alias as i32,
                 owner as i32,
                 exclusive,
+                (&areas, region.data()),
             );
             if pos >= 0 {
                 let name = symbols

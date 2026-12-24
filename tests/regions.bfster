@@ -1,0 +1,32 @@
+struct Point { x: i32, y: i32 }
+struct Pair { a: Point, b: Point, label: String }
+
+fn shift(x: &mut i32, y: &mut i32):
+    *x += 1
+    *y += 2
+
+fn combine(dst: &mut i32[], src: &i32[]):
+    @::scaled_add(dst, src, 3)
+
+fn main():
+    val label = String("owner")
+    mut p: Pair = Pair(Point(1, 2), Point(3, 4), move label)
+    val title = &p.label
+    shift(&mut p.a.x, &mut p.a.y)
+    val x = &mut p.a.x
+    val y = &mut p.b.x
+    p.a.y += 10
+    shift(x, y)
+    assert(p.a.x == 3 && p.a.y == 14 && p.b.x == 5)
+    assert(@::bytes(title) == 5)
+    val moved = move p
+    assert(@::chars(moved.label) == 5)
+    mut data: Vec<i32> = [1, 2, 3, 4, 5]
+    combine(&mut data[0..2], &data[2..4])
+    val left = &mut data[0..2]
+    val right = &mut data[2..4]
+    data[4] += 3
+    left[0] += right[0]
+    right[1] = left[1]
+    @::push(&mut data, 9)
+    assert(data[0] == 13 && data[3] == 14 && data[4] == 8 && data[5] == 9)

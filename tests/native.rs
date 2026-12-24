@@ -356,7 +356,7 @@ fn fill(a:&mut i32[]){}
         ("val b=move xs; @::out(@::count(xs))", "uso após move"),
         ("val b=move xs; fill(&mut xs[0..1])", "uso após move"),
         ("val b=&xs[0..1]; xs[0]=2; @::out(b[0])", "empréstimo"),
-        ("arrays(&mut xs[0..1],&xs[1..2])", "exclusivo"),
+        ("arrays(&mut xs[0..2],&xs[1..2])", "exclusivo"),
         ("val b=[true,0]", "esperava bool"),
         ("val b=[]", "tipo explícito"),
         ("xs[false]=1", "esperava i32"),

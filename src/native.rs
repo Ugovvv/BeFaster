@@ -38,6 +38,7 @@ unsafe extern "C" {
     fn bfcore_api(s: Array, spans: Array, rows: Array) -> i32;
     fn bfcore_linear(ops: Array, moved: Array) -> i32;
     fn bfcore_ownership(cfg: Array, ops: Array, states: Array, id: i32, initial: i32) -> i32;
+    fn bfcore_overlap(a: Array, b: Array, offset: i32) -> i32;
     fn bfcore_loan(
         cfg: Array,
         ops: Array,
@@ -45,6 +46,8 @@ unsafe extern "C" {
         alias: i32,
         owner: i32,
         exclusive: i32,
+        areas: Array,
+        region: Array,
     ) -> i32;
 }
 pub(crate) fn assemble(spans: &[i32], events: &[i32], size: i32, stream: &mut [i32]) -> usize {
@@ -101,6 +104,9 @@ pub(crate) fn ownership(
 ) -> i32 {
     unsafe { bfcore_ownership(array(cfg), array(ops), output(states), id, initial) }
 }
+pub(crate) fn overlap(a: &[i32], b: &[i32]) -> bool {
+    unsafe { bfcore_overlap(array(a), array(b), 0) != 0 }
+}
 pub(crate) fn loan(
     cfg: &[i32],
     ops: &[i32],
@@ -108,6 +114,7 @@ pub(crate) fn loan(
     alias: i32,
     owner: i32,
     exclusive: bool,
+    regions: (&[i32], &[i32]),
 ) -> i32 {
     unsafe {
         bfcore_loan(
@@ -117,6 +124,8 @@ pub(crate) fn loan(
             alias,
             owner,
             exclusive.into(),
+            array(regions.0),
+            array(regions.1),
         )
     }
 }

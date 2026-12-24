@@ -289,8 +289,31 @@ fn ownership(cfg: &i32[], ops: &i32[], states: &mut i32[], id: i32, initial: i32
                 changed = true
     ret -1
 
+// Regions share an owner. Zero is the entire owner or an unknown range.
+// -1,begin,end encodes a known half-open interval. A positive length
+// followed by member indices identifies a path in a nested record.
+fn overlap(a: &i32[], b: &i32[], offset: i32): i32:
+    val x = a[0]
+    val y = b[offset]
+    if x == 0 || y == 0:
+        ret 1
+    if x == -1 && y == -1:
+        if a[1] == a[2] || b[offset + 1] == b[offset + 2]:
+            ret 0
+        if a[2] <= b[offset + 1] || b[offset + 2] <= a[1]:
+            ret 0
+        ret 1
+    if x < 0 || y < 0:
+        ret 1
+    mut i = 1
+    while i <= x && i <= y:
+        if a[i] != b[offset + i]:
+            ret 0
+        i += 1
+    ret 1
+
 // A borrow remains live until its last reachable use, including backedges.
-fn loan(cfg: &i32[], ops: &i32[], states: &mut i32[], alias: i32, owner: i32, exclusive: i32): i32:
+fn loan(cfg: &i32[], ops: &i32[], states: &mut i32[], alias: i32, owner: i32, exclusive: i32, areas: &i32[], region: &i32[]): i32:
     val n = @::count(states)
     mut changed = true
     while changed:
@@ -313,8 +336,13 @@ fn loan(cfg: &i32[], ops: &i32[], states: &mut i32[], alias: i32, owner: i32, ex
                 elif op == 6:
                     if id == alias:
                         active = true
-                    elif active && id == owner && (exclusive == 1 || ops[i + 2] == 1):
-                        ret ops[i + 3]
+                    elif active && id == owner:
+                        mut key = ops[i + 2]
+                        val write = key < 0
+                        if write:
+                            key = -key - 1
+                        if (exclusive == 1 || write) && overlap(region, areas, key) == 1:
+                            ret ops[i + 3]
             if active && states[b] != 2:
                 states[b] = 2
                 changed = true
@@ -607,5 +635,9 @@ fn main():
     mut flags = [0]
     assert(linear(&commands, &mut flags) == 4)
     assert(ownership(&data, &data, &mut out, 1, 1) == -1)
-    assert(loan(&data, &data, &mut out, 1, 2, 0) == -1)
+    val left = [-1, 0, 2]
+    val right = [-1, 2, 4]
+    assert(overlap(&left, &right, 0) == 0)
+    assert(overlap(&left, &left, 0) == 1)
+    assert(loan(&data, &data, &mut out, 1, 2, 0, &data, &data) == -1)
     assert(binary_rule("==", 1) == 1)

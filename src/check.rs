@@ -29,7 +29,7 @@ struct Checker {
     symbols: Vec<Symbol>,
     result: Type,
     loops: usize,
-    loans: Vec<(Id, bool)>,
+    loans: Vec<(Id, bool, Region)>,
 }
 fn ty(t: &Token) -> Result<Type> {
     match t.text.as_str() {
@@ -318,6 +318,26 @@ impl Checker {
         Ok(())
     }
     fn lookup(&mut self, t: &Token) -> Result<Local> {
+        let v = self.resolve(t)?;
+        self.access(t, v.id, false, &Region::default())?;
+        Ok(v)
+    }
+    fn access(&self, t: &Token, id: Id, write: bool, part: &Region) -> Result<()> {
+        if self.loans.iter().any(|(root, exclusive, region)| {
+            *root == id && (write || *exclusive) && region.overlaps(part)
+        }) {
+            return Err(t.err("acesso durante empréstimo exclusivo"));
+        }
+        Ok(())
+    }
+    fn reserve(&mut self, site: &Token, value: &Expr) -> Result<()> {
+        let owner = value.origin();
+        let area = value.region();
+        self.access(site, owner, value.ty.exclusive(), &area)?;
+        self.loans.push((owner, value.ty.exclusive(), area));
+        Ok(())
+    }
+    fn resolve(&mut self, t: &Token) -> Result<Local> {
         let var = self
             .scopes
             .iter()
@@ -325,9 +345,6 @@ impl Checker {
             .find_map(|scope| scope.get(&t.text))
             .cloned()
             .ok_or_else(|| t.err(format!("nome desconhecido '{}'", t.text)))?;
-        if self.loans.contains(&(var.id, true)) {
-            return Err(t.err("acesso durante empréstimo exclusivo"));
-        }
         self.symbol(t, var.id, format!("{}: {}", t.text, var.ty));
         Ok(var)
     }
@@ -473,11 +490,12 @@ impl Checker {
                 if init.ty == Type::Gc && mode.text != "val" {
                     return Err(mode.err("raiz do GC requer val"));
                 }
-                if let Type::Record(_, owns) = init.ty {
-                    if mode.text != "val" {
-                        return Err(mode.err("struct requer val"));
+                if let Type::Record(r, owns) = init.ty {
+                    let mutable = mode.text == "mut" && !self.records[r].tagged;
+                    if mode.text != "val" && !mutable {
+                        return Err(mode.err("use val para enum e val ou mut para struct"));
                     }
-                    self.bind(id, init.ty, false, None)?;
+                    self.bind(id, init.ty, mutable, None)?;
                     if let Kind::Local(from) = init.kind {
                         return Ok(Stmt::Move(id.pos, from, source.token.pos, init.ty));
                     }
@@ -546,6 +564,9 @@ impl Checker {
                 S::Let(mode, id, ann, e) => self.declaration(mode, id, ann.as_ref(), e)?,
                 S::Assign(t, op, e) => {
                     let var = self.lookup(t)?;
+                    if matches!(var.ty, Type::Record(..)) {
+                        return Err(t.err("atribua apenas a um campo escalar da struct"));
+                    }
                     if var.ty.element().is_some() {
                         return Err(t.err("atribua a um índice do array"));
                     }
@@ -683,8 +704,15 @@ impl Checker {
     fn place(&mut self, e: &ast::Expr, writing: bool) -> Result<Expr> {
         let t = &e.token;
         match &e.kind {
+            ast::Kind::Atom if t.text.contains('.') => {
+                let (var, field) = self.field(t, writing)?;
+                if !var.writable || field.ty.scalar().is_none() {
+                    return Err(t.err("atribuição requer campo escalar de struct mut"));
+                }
+                Ok(field)
+            }
             ast::Kind::Index(index) => {
-                let var = self.lookup(t)?;
+                let var = self.resolve(t)?;
                 let elem = var
                     .ty
                     .element()
@@ -693,6 +721,7 @@ impl Checker {
                     return Err(t.err("array imutável"));
                 }
                 let i = self.value(index, Some(Type::I32))?;
+                self.access(t, var.id, writing, &Region::index(&i))?;
                 Ok(Expr {
                     pos: t.pos,
                     ty: elem.ty(),
@@ -716,24 +745,63 @@ impl Checker {
             _ => Err(t.err("destino de atribuição inválido")),
         }
     }
+    fn field(&mut self, t: &Token, write: bool) -> Result<(Local, Expr)> {
+        let mut names = t.text.split('.');
+        let var = self.resolve(&Token::new(t.pos, names.next().unwrap()))?;
+        let mut ty = var.ty;
+        let mut path = vec![];
+        for name in names {
+            let Type::Record(id, _) = ty else {
+                return Err(t.err("esperava struct"));
+            };
+            if self.enums.iter().any(|v| v.ty == ty) {
+                return Err(t.err("use match para acessar a variante"));
+            }
+            let (i, (_, field)) = self.records[id]
+                .fields
+                .iter()
+                .enumerate()
+                .find(|(_, v)| v.0 == name)
+                .ok_or_else(|| t.err("campo desconhecido"))?;
+            path.push(i);
+            ty = *field;
+        }
+        if matches!(ty, Type::Record(_, true)) {
+            return Err(t.err("não extraia parcialmente uma struct proprietária"));
+        }
+        self.access(t, var.id, write, &Region::field(&path))?;
+        let kind = Kind::Field(var.id, path);
+        Ok((
+            var,
+            Expr {
+                pos: t.pos,
+                ty: if ty == Type::Owned { Type::Borrow } else { ty },
+                kind,
+            },
+        ))
+    }
     fn borrow(&mut self, a: &ast::Expr, exclusive: bool) -> Result<(Type, Kind)> {
         let t = &a.token;
         if !matches!(a.kind, ast::Kind::Atom | ast::Kind::Slice(..)) {
             return Err(t.err("empréstimo requer nome local"));
         }
-        if t.text.contains('.') && !exclusive {
-            let field = self.expr(a, None)?;
-            if field.ty != Type::Borrow {
-                return Err(t.err("empréstimo de campo requer String"));
+        if t.text.contains('.') {
+            let (root, field) = self.field(t, exclusive)?;
+            if field.ty == Type::Borrow && !exclusive {
+                return Ok((field.ty, field.kind));
             }
-            return Ok((field.ty, field.kind));
+            let elem = field
+                .ty
+                .scalar()
+                .ok_or_else(|| t.err("empréstimo requer campo escalar ou String compartilhada"))?;
+            if exclusive && !root.writable {
+                return Err(t.err("empréstimo exclusivo requer mut"));
+            }
+            return Ok((Type::Ref(elem, exclusive), field.kind));
         }
-        let var = self.lookup(t)?;
+        let var = self.resolve(t)?;
         if exclusive && !(var.writable || var.ty.exclusive()) {
             return Err(t.err("empréstimo exclusivo requer mut"));
-        }
-        if exclusive && self.loans.iter().any(|(id, _)| *id == var.id) {
-            return Err(t.err("empréstimo exclusivo conflita com empréstimo ativo"));
         }
         if let ast::Kind::Slice(lo, hi) = &a.kind {
             let elem = var
@@ -742,11 +810,13 @@ impl Checker {
                 .ok_or_else(|| t.err("fatia requer array"))?;
             let begin = self.value(lo, Some(Type::I32))?;
             let end = self.value(hi, Some(Type::I32))?;
+            self.access(t, var.id, exclusive, &Region::slice(&begin, &end))?;
             return Ok((
                 Type::View(elem, exclusive),
                 Kind::Slice(var.id, Box::new(begin), Box::new(end)),
             ));
         }
+        self.access(t, var.id, exclusive, &Region::default())?;
         if let Some(elem) = var.ty.element() {
             return Ok((Type::View(elem, exclusive), Kind::Local(var.id)));
         }
@@ -810,35 +880,7 @@ impl Checker {
                 let (ty, n) = self.tags[s];
                 (ty, Kind::Literal(Literal::Int(n)))
             }
-            K::Atom if s.contains('.') => {
-                let mut names = s.split('.');
-                let var = self.lookup(&Token::new(t.pos, names.next().unwrap()))?;
-                let mut ty = var.ty;
-                let mut path = vec![];
-                for name in names {
-                    let Type::Record(id, _) = ty else {
-                        return Err(t.err("esperava struct"));
-                    };
-                    if self.enums.iter().any(|v| v.ty == ty) {
-                        return Err(t.err("use match para acessar a variante"));
-                    }
-                    let (i, (_, field)) = self.records[id]
-                        .fields
-                        .iter()
-                        .enumerate()
-                        .find(|(_, v)| v.0 == name)
-                        .ok_or_else(|| t.err("campo desconhecido"))?;
-                    path.push(i);
-                    ty = *field;
-                }
-                if matches!(ty, Type::Record(_, true)) {
-                    return Err(t.err("não extraia parcialmente uma struct proprietária"));
-                }
-                (
-                    if ty == Type::Owned { Type::Borrow } else { ty },
-                    Kind::Field(var.id, path),
-                )
-            }
+            K::Atom if s.contains('.') => return Ok(self.field(t, false)?.1),
             K::Atom => {
                 let var = self.lookup(t)?;
                 (
@@ -984,11 +1026,8 @@ impl Checker {
                     return Err(t.err("matmul espera destino, a, b, m, k, n"));
                 }
                 let dst = self.value(&args[0], Some(Type::View(elem, true)))?;
-                let id = match dst.kind {
-                    Kind::Local(id) | Kind::Slice(id, ..) => id,
-                    _ => return Err(t.err("destino inválido")),
-                };
-                self.loans.push((id, true));
+                let depth = self.loans.len();
+                self.reserve(t, &dst)?;
                 let mut values = vec![dst];
                 for (i, arg) in args[1..].iter().enumerate() {
                     values.push(self.value(
@@ -998,9 +1037,12 @@ impl Checker {
                         } else {
                             Type::I32
                         }),
-                    )?)
+                    )?);
+                    if i < 2 {
+                        self.reserve(&arg.token, &values[i + 1])?;
+                    }
                 }
-                self.loans.pop();
+                self.loans.truncate(depth);
                 (Type::Void, Kind::Builtin(op, values))
             }
             K::Call(args) if s == "@::scaled_add" => {
@@ -1008,14 +1050,12 @@ impl Checker {
                     return Err(t.err("scaled_add espera destino, fonte e fator"));
                 };
                 let dst = self.value(dest, Some(Type::View(Elem::I32, true)))?;
-                let id = match dst.kind {
-                    Kind::Local(id) | Kind::Slice(id, ..) => id,
-                    _ => return Err(t.err("destino inválido")),
-                };
-                self.loans.push((id, true));
+                let depth = self.loans.len();
+                self.reserve(t, &dst)?;
                 let src = self.value(src, Some(Type::View(Elem::I32, false)))?;
+                self.reserve(t, &src)?;
                 let factor = self.value(factor, Some(Type::I32))?;
-                self.loans.pop();
+                self.loans.truncate(depth);
                 (
                     Type::Void,
                     Kind::Builtin("scaled_add", vec![dst, src, factor]),
@@ -1046,19 +1086,7 @@ impl Checker {
                 for (arg, param) in args.iter().zip(sig.params) {
                     let value = self.value(arg, Some(param))?;
                     if param.borrowed() {
-                        let (Kind::Address(id)
-                        | Kind::Local(id)
-                        | Kind::Slice(id, ..)
-                        | Kind::Field(id, _)) = value.kind
-                        else {
-                            unreachable!()
-                        };
-                        if param.exclusive() && self.loans.iter().any(|(v, _)| *v == id) {
-                            return Err(arg
-                                .token
-                                .err("empréstimo exclusivo conflita com empréstimo ativo"));
-                        }
-                        self.loans.push((id, param.exclusive()));
+                        self.reserve(&arg.token, &value)?;
                     }
                     actuals.push(value);
                 }

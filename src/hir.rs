@@ -198,3 +198,58 @@ pub enum Literal {
     Text(String),
     Bool(bool),
 }
+
+/// A region is relative to a single root. Absence of a proof always
+/// means the entire root. The encoding is shared by call checking and MIR.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Region(Vec<i32>);
+impl Region {
+    pub fn data(&self) -> &[i32] {
+        if self.0.is_empty() { &[0] } else { &self.0 }
+    }
+    pub fn overlaps(&self, other: &Self) -> bool {
+        crate::native::overlap(self.data(), other.data())
+    }
+    pub fn field(path: &[usize]) -> Self {
+        let mut v = vec![path.len() as i32];
+        v.extend(path.iter().map(|&x| x as i32));
+        Self(v)
+    }
+    fn number(e: &Expr) -> Option<i32> {
+        if let Kind::Literal(Literal::Int(i)) = e.kind
+            && i >= 0
+        {
+            i.try_into().ok()
+        } else {
+            None
+        }
+    }
+    pub fn index(i: &Expr) -> Self {
+        match Self::number(i) {
+            Some(lo) if lo < i32::MAX => Self(vec![-1, lo, lo + 1]),
+            _ => Self::default(),
+        }
+    }
+    pub fn slice(lo: &Expr, hi: &Expr) -> Self {
+        match (Self::number(lo), Self::number(hi)) {
+            (Some(a), Some(b)) if a <= b => Self(vec![-1, a, b]),
+            _ => Self::default(),
+        }
+    }
+}
+impl Expr {
+    pub(crate) fn region(&self) -> Region {
+        match &self.kind {
+            Kind::Field(_, path) => Region::field(path),
+            Kind::Slice(_, a, b) => Region::slice(a, b),
+            Kind::Index(_, i) => Region::index(i),
+            _ => Region::default(),
+        }
+    }
+    pub(crate) fn origin(&self) -> Id {
+        match self.kind {
+            Kind::Local(id) | Kind::Address(id) | Kind::Field(id, _) | Kind::Slice(id, ..) => id,
+            _ => unreachable!("referência sem origem"),
+        }
+    }
+}

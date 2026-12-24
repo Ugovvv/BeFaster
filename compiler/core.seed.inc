@@ -383,7 +383,34 @@ v_changed=true;
 }
 return -1;
 }
-int32_t bfcore_loan(Array v_cfg,Array v_ops,Array v_states,int32_t v_alias,int32_t v_owner,int32_t v_exclusive){
+int32_t bfcore_overlap(Array v_a,Array v_b,int32_t v_offset){
+__auto_type v_x=seed_at(v_a,0);
+__auto_type v_y=seed_at(v_b,v_offset);
+if(v_x==0||v_y==0){
+return 1;
+}
+if(v_x==-1&&v_y==-1){
+if(seed_at(v_a,1)==seed_at(v_a,2)||seed_at(v_b,v_offset+1)==seed_at(v_b,v_offset+2)){
+return 0;
+}
+if(seed_at(v_a,2)<=seed_at(v_b,v_offset+1)||seed_at(v_b,v_offset+2)<=seed_at(v_a,1)){
+return 0;
+}
+return 1;
+}
+if(v_x<0||v_y<0){
+return 1;
+}
+__auto_type v_i=1;
+while(v_i<=v_x&&v_i<=v_y){
+if(seed_at(v_a,v_i)!=seed_at(v_b,v_offset+v_i)){
+return 0;
+}
+v_i+=1;
+}
+return 1;
+}
+int32_t bfcore_loan(Array v_cfg,Array v_ops,Array v_states,int32_t v_alias,int32_t v_owner,int32_t v_exclusive,Array v_areas,Array v_region){
 __auto_type v_n=seed_count(v_states);
 __auto_type v_changed=true;
 while(v_changed){
@@ -411,8 +438,15 @@ else if(v_op==6){
 if(v_id==v_alias){
 v_active=true;
 }
-else if(v_active&&v_id==v_owner&&(v_exclusive==1||seed_at(v_ops,v_i+2)==1)){
+else if(v_active&&v_id==v_owner){
+__auto_type v_key=seed_at(v_ops,v_i+2);
+__auto_type v_write=v_key<0;
+if(v_write){
+v_key=-v_key-1;
+}
+if((v_exclusive==1||v_write)&&bfcore_overlap(v_region,v_areas,v_key)==1){
 return seed_at(v_ops,v_i+3);
+}
 }
 }
 }
