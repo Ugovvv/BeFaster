@@ -1,0 +1,14 @@
+use std::matrix
+fn main():
+    val n = @::arg(0, 160)
+    mut a = [0; n * n]
+    mut b = [0; n * n]
+    mut c = [0; n * n]
+    for i in 0..@::count(a):
+        a[i] = i % 7
+        b[i] = i % 5
+    matrix::multiply(&a, &b, &mut c, n, n, n)
+    mut sum = 0
+    for i in 0..@::count(c):
+        sum += c[i]
+    @::out(sum)

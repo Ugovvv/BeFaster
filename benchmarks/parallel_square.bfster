@@ -1,0 +1,13 @@
+fn prime(n: i32): bool {
+    if n < 2 { ret false }
+    mut d = 2
+    while d * d <= n {
+        if n % d == 0 { ret false }
+        d += 1
+    }
+    ret true
+}
+
+
+fn main():
+    @::out(@::parallel_count(0, 1000000, 4, prime))

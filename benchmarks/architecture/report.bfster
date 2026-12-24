@@ -1,0 +1,4 @@
+fn main():
+    val path = @::argument(0, "data.txt")
+    val data = @::read_file(path)
+    @::out(@::words(data), @::bytes(data), @::chars(data))

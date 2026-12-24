@@ -1,0 +1,13 @@
+fn main():
+    mut stack: Vec<i32> = []
+    mut distance = 0
+    for i in 0..1000000:
+        val x = i * 997 % 65521
+        while @::count(stack) > 0:
+            val top = stack[@::count(stack) - 1]
+            if top * 997 % 65521 > x:
+                brk
+            val j = @::pop(&mut stack)
+            distance += i - j
+        @::push(&mut stack, i)
+    @::out(distance)

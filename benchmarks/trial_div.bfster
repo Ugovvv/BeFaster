@@ -1,0 +1,20 @@
+fn prime(n: i32, divisors: &i32[], size: i32): bool:
+    for i in 0..size:
+        val d = divisors[i]
+        if d > n / d:
+            brk
+        if n % d == 0:
+            ret false
+    ret true
+
+fn main():
+    mut divisors = [0; 1000]
+    mut size = 0
+    mut count = 0
+    for n in 2..1000000:
+        if prime(n, &divisors, size):
+            if n <= 1000:
+                divisors[size] = n
+                size += 1
+            count += 1
+    @::out(count)

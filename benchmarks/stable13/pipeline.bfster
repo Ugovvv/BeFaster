@@ -1,0 +1,17 @@
+fn transform(x: i32): i32:
+    mut y = x
+    for i in 0..2048:
+        y = (y * 3 + 7) % 100003
+    ret y
+
+fn main():
+    val threads = @::arg(0, 1)
+    @::pool(threads)
+    val jobs = @::channel(128)
+    mut checksum = 0
+    for batch in 0..128:
+        for i in 0..128:
+            assert(@::spawn(jobs, batch * 128 + i, transform))
+        for i in 0..128:
+            checksum += @::await(jobs)
+    @::out(checksum)

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BeFaster 0.1.1 · Desempenho</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101317;color:#f4f5f4;font:15px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1300px;margin:auto;padding:32px clamp(14px,4vw,58px) 64px}
+header,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid #41454c;padding-bottom:19px;color:#bdc6d2;font-size:13px}
+b.brand{font-weight:900;font-style:italic;color:#ffc52e;font-size:22px;letter-spacing:-.9px}
+h1{font-size:clamp(32px,4vw,50px);letter-spacing:-.05em;line-height:1.07;margin:32px 0 10px}
+h2{letter-spacing:-.035em;font-size:24px;margin:0 0 10px}p{color:#bac4cf;max-width:860px;margin:6px 0 18px}
+button,select{font:inherit;color:inherit;background:#232831;border:1px solid #414852;border-radius:7px;padding:8px 10px;cursor:pointer}
+.controls{margin:24px 0 10px;gap:10px}#score{font-size:17px;color:#ffce54}
+.split{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:24px;align-items:start}
+article,aside{padding:18px;background:#191e24;border:1px solid #2e353e;border-radius:14px;min-width:0}
+.scroll{overflow:auto}#chart{display:grid;grid-template-columns:106px repeat(20,minmax(18px,1fr));gap:3px;min-width:556px;align-items:center}
+.col{writing-mode:vertical-rl;transform:rotate(180deg);height:84px;text-align:left;justify-self:center;font-size:10px;color:#c5ced8}
+.lab{font-size:11px;white-space:nowrap;color:#d4dce4}
+button.cell{padding:0;min-width:0;width:100%;aspect-ratio:1;border:0;border-radius:3px}
+button.cell[aria-pressed=true],button.cell:focus-visible{outline:2px solid white;outline-offset:1px;z-index:1}
+.legend{display:flex;align-items:center;gap:9px;font-size:12px;color:#bbc5d1;margin:17px 0 3px;flex-wrap:wrap}
+.legend i{width:102px;height:9px;background:linear-gradient(90deg,#624b29,#ffc52e);border-radius:6px}
+.small{font-size:12px;letter-spacing:.08em;color:#a2b1c2;text-transform:uppercase;font-weight:600}
+#selected{line-height:1.2;overflow-wrap:anywhere;margin-top:7px}
+code{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;display:block;padding:12px;background:#101317;border-radius:8px;color:#f5ce72}
+.track{height:8px;border-radius:4px;background:#313943;margin:6px 0 14px;overflow:hidden}.bar{height:100%;border-radius:4px}
+#times{margin:20px 0}.samples{font-size:12px;color:#b2c0cb;overflow-wrap:anywhere}
+details{border-top:1px solid #303945;padding:12px 0}summary{cursor:pointer}section{margin-top:36px}
+table{border-collapse:collapse;text-align:right;width:100%;font-size:14px;white-space:nowrap}td,th{padding:9px 12px;border-bottom:1px solid #323c48}td:first-child,th:first-child{text-align:left}th{color:#c5ced8}
+.win{color:#ffcf57;font-weight:bold}.ok{color:#7ed9b6}.miss{color:#f39786}footer{color:#94a3b2;font-size:13px;margin-top:28px}
+@media(max-width:950px){.split{grid-template-columns:1fr}aside{grid-row:1}article,aside{padding:13px}}
+</style><main>
+<header><b class="brand">B» BeFaster</b><span>0.1.1 &nbsp; / &nbsp; Linux x86-64 &nbsp; / &nbsp; 23 dez 2026</span></header>
+<h1>Desempenho de saída numérica</h1>
+<p>20 séries × 20 transformações. Cada processo calcula e escreve 200 mil inteiros, um por linha. As três implementações produzem os mesmos bytes em cada caso. As combinações compartilham um núcleo de saída.</p>
+<div class="controls"><select id="variant" aria-label="Implementações de referência"><option value="tuned">Otimizadas · to_chars e itoa</option><option value="standard">Padrão · cout e BufWriter</option></select><strong id="score"></strong></div>
+<div class="split"><article>
+<div class="scroll"><div id="chart"></div></div>
+<div class="legend">Referência mais rápida em azul &nbsp; · &nbsp; 1× <i></i> <span id="cap"></span> a favor da BeFaster</div>
+<div class="legend">Selecione uma célula ou use as setas. O fator divide a menor mediana entre C++ e Rust pela mediana da BeFaster.</div>
+</article>
+<aside aria-live="polite"><span class="small">Caso selecionado</span><h2 id="selected"></h2>
+<code id="formula"></code><div id="times"></div><p id="factor"></p><details><summary>Amostras em milissegundos</summary><div id="raw" class="samples"></div></details>
+<details><summary>Equivalência de saída</summary><p id="copies" class="samples"></p></details>
+<p class="samples">i é a posição atual, n é o número de linhas, p e q são as duas amostras anteriores, inicialmente zero. Divisões inteiras truncam em direção a zero.</p></aside></div>
+<section><div class="row"><h2>13 cargas gerais</h2><select id="round" aria-label="Rodada geral"><option value="general">Rodada 1 · carga variável</option><option value="second">Rodada 2 · repetição</option></select></div><p>Medianas em ms e p95 da BeFaster. A marca verde indica p95 abaixo de 70 ms. São duas rodadas separadas, com 21 medições por linguagem. O sistema não foi isolado.</p>
+<article class="scroll"><table><thead><tr><th>Programa</th><th>BeFaster</th><th>C++</th><th>Rust</th><th>p95 BF</th></tr></thead><tbody id="general"></tbody></table></article></section>
+<footer>Intel Core i7-7500U · GCC 16.2.1 · G++ 16.2.1 · rustc 1.98.1<br>As séries usam nove execuções medidas por linguagem, em ordem embaralhada. A validação ocorre antes da medição. O tempo inclui a criação do processo e a escrita em /dev/null. São duas medições das mesmas 400 combinações.</footer>
+</main><script>
+const D=/*DATA*/;
+const el=id=>document.getElementById(id),lang=['BeFaster','C++','Rust'],fmt=n=>n.toFixed(3).replace('.',',');
+const rows=Object.keys(D.series),cols=Object.keys(D.ops);
+let active='ramp/identity',buttons={},cases;
+function show(name){
+ if(buttons[active])buttons[active].setAttribute('aria-pressed','false');
+ active=name;buttons[name].setAttribute('aria-pressed','true');
+ const c=cases[name],m=c.median_ms,ratio=Math.min(m['C++'],m.Rust)/m.BeFaster;
+ const [r,t]=name.split('/');
+ el('selected').textContent=r+' / '+t;
+ el('formula').textContent='x = '+D.series[r]+'\ny = '+D.ops[t];
+ el('times').innerHTML=lang.map((l,i)=>'<div class="row"><b>'+l+'</b><span>'+fmt(m[l])+' ms</span></div><div class="track"><div class="bar" style="background:'+['#ffc52e','#9ec2df','#c4a2ed'][i]+';width:'+100*m[l]/Math.max(...Object.values(m))+'%"></div></div>').join('');
+ el('raw').innerHTML=lang.map(l=>'<p><b>'+l+'</b><br>'+c.raw_ms[l].map(fmt).join(' · ')+'</p>').join('');
+ el('factor').textContent='Razão entre medianas de execução de '+fmt(ratio)+'×. Quanto menor o tempo, melhor.';
+ let same=Object.values(cases).filter(w=>w.sha256===c.sha256);
+ el('copies').textContent=c.bytes+' bytes. '+same.length+' caso(s) com o mesmo resultado. SHA-256 '+c.sha256;
+}
+function draw(){
+ cases=D[el('variant').value];buttons={};
+ let cap=el('variant').value==='tuned'?2.5:6;
+ el('cap').textContent='≥ '+cap.toLocaleString('pt-BR')+'×';
+ let a=Object.values(cases),n=a.filter(c=>c.median_ms.BeFaster<Math.min(c.median_ms['C++'],c.median_ms.Rust)).length;
+ el('score').textContent=n+' / '+a.length+' menores medianas · '+new Set(a.map(c=>c.sha256)).size+' saídas distintas';
+ const chart=el('chart');chart.replaceChildren(document.createElement('span'));
+ for(let k of cols){let h=document.createElement('div');h.className='col';h.textContent=k;chart.append(h)}
+ rows.forEach((r,i)=>{
+  let h=document.createElement('div');h.textContent=r;h.className='lab';chart.append(h);
+  cols.forEach((t,j)=>{
+   let name=r+'/'+t,m=cases[name].median_ms,v=Math.min(m['C++'],m.Rust)/m.BeFaster;
+   let b=document.createElement('button');b.className='cell';buttons[name]=b;
+   b.style.background=v<1?'#79bce7':'color-mix(in srgb,#ffc52e '+Math.min(100,Math.max(0,(v-1)*100/(cap-1)))+'%,#624b29)';
+   b.title=name+' · '+fmt(v)+'×';b.setAttribute('aria-label',b.title);
+   b.onclick=b.onfocus=()=>show(name);
+   b.onkeydown=e=>{let step={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];if(step){e.preventDefault();buttons[rows[i+step[0]]+'/'+cols[j+step[1]]]?.focus()}};
+   chart.append(b)
+  })
+ });show(active);
+}
+el('variant').onchange=draw;draw();
+function showRound(){
+el('general').replaceChildren();
+for(const [name,w] of Object.entries(D[el('round').value])){
+ const times=lang.map(l=>w.languages[l].run.median_ms),p=w.languages.BeFaster.run.p95_ms;
+ el('general').insertAdjacentHTML('beforeend','<tr><td>'+name+'</td>'+times.map(v=>'<td class="'+(v===Math.min(...times)?'win':'')+'">'+fmt(v)+'</td>').join('')+'<td class="'+(p<70?'ok':'miss')+'">'+fmt(p)+'</td></tr>')
+}
+}
+el('round').onchange=showRound;showRound();
+</script></html>

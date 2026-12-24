@@ -1,0 +1,17 @@
+fn prime(n: i32): bool {
+    if n < 2 { ret false }
+    if n % 2 == 0 { ret n == 2 }
+    if n % 3 == 0 { ret n == 3 }
+    if n % 5 == 0 { ret n == 5 }
+    if n < 49 { ret true }
+    mut d = 7
+    while d * d <= n {
+        if n % (d + 0) == 0 || n % (d + 4) == 0 || n % (d + 6) == 0 || n % (d + 10) == 0 || n % (d + 12) == 0 || n % (d + 16) == 0 || n % (d + 22) == 0 || n % (d + 24) == 0 { ret false }
+        d += 30
+    }
+    ret true
+}
+
+
+fn main():
+    @::out(@::parallel_count(0, 1000000, 4, prime))
