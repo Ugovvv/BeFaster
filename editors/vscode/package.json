@@ -1,0 +1,146 @@
+{
+  "name": "befaster",
+  "version": "0.1.3",
+  "description": "Suporte a BeFaster com bfster e LSP",
+  "main": "./out/extension.js",
+  "scripts": {
+    "build": "esbuild extension.js --bundle --platform=node --external:vscode --outfile=out/extension.js",
+    "vscode:prepublish": "npm run build",
+    "package": "vsce package --out befaster-0.1.3.vsix --no-dependencies --allow-missing-repository",
+    "test": "npm run build && bash test.sh"
+  },
+  "keywords": [],
+  "author": "BeFaster",
+  "license": "MIT",
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.8"
+    }
+  },
+  "publisher": "befaster-local",
+  "displayName": "BeFaster",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:befaster"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "befaster",
+        "aliases": [
+          "BeFaster"
+        ],
+        "extensions": [
+          ".bfster"
+        ],
+        "configuration": "./language.json",
+        "icon": {
+          "light": "./icons/bfster.svg",
+          "dark": "./icons/bfster.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "befaster",
+        "scopeName": "source.befaster",
+        "path": "./grammar.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "befaster",
+        "path": "./snippets.json"
+      }
+    ],
+    "configuration": {
+      "title": "BeFaster",
+      "properties": {
+        "befaster.compilerPath": {
+          "type": "string",
+          "default": "bfster",
+          "scope": "machine",
+          "description": "Caminho do bfster. Recarregue a janela após a alteração."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "befaster.check",
+        "title": "Verificar",
+        "category": "BeFaster",
+        "enablement": "editorLangId == befaster"
+      },
+      {
+        "command": "befaster.build",
+        "title": "Compilar",
+        "category": "BeFaster",
+        "enablement": "editorLangId == befaster"
+      },
+      {
+        "command": "befaster.run",
+        "title": "Executar",
+        "category": "BeFaster",
+        "enablement": "editorLangId == befaster",
+        "icon": "$(play)"
+      },
+      {
+        "command": "befaster.test",
+        "title": "Testar projeto",
+        "category": "BeFaster",
+        "enablement": "editorLangId == befaster"
+      },
+      {
+        "command": "befaster.mir",
+        "title": "Mostrar fluxo de ownership",
+        "category": "BeFaster",
+        "enablement": "editorLangId == befaster"
+      },
+      {
+        "command": "befaster.stats",
+        "title": "Executar e medir memória",
+        "category": "BeFaster",
+        "enablement": "editorLangId == befaster"
+      },
+      {
+        "command": "befaster.bench",
+        "title": "Medir desempenho em release (23 execuções)",
+        "category": "BeFaster",
+        "enablement": "editorLangId == befaster"
+      },
+      {
+        "command": "befaster.expand",
+        "title": "Mostrar expansão do Push",
+        "category": "BeFaster",
+        "enablement": "editorLangId == befaster"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "befaster.run",
+          "when": "editorLangId == befaster",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "icon": "icons/extension.png"
+}

@@ -1,0 +1,14 @@
+{
+  "scopeName":"source.befaster",
+  "patterns":[
+    {"name":"comment.line.double-slash.befaster","match":"//.*$"},
+    {"name":"comment.block.befaster","begin":"/\\*","end":"\\*/"},
+    {"name":"string.quoted.double.befaster","begin":"\"","end":"\"","patterns":[{"name":"constant.character.escape.befaster","match":"\\\\."}]},
+    {"name":"keyword.control.befaster","match":"\\b(use|struct|enum|match|try|fn|ret|val|mut|const|if|elif|else|for|in|while|loop|brk|cont|move)\\b"},
+    {"name":"support.function.befaster","match":"<<>|!=toprint|@::(out|write|count|arg|gc|adopt|copy_text|take_text|has_text|link|unlink|clear_links|edges|edge|live|collections|gc_bytes|collect|reclaimed|weak|upgrade|alive|value|set|capacity|reserve|resize|push|pop|insert|remove|reverse|truncate|clear|bytes|chars|byte|contains|starts_with|ends_with|concat|parallel_count|parallel_sum|parallel_any|parallel_all|argument|read_file|write_file|append_file|scaled_add|matmul|pool|channel|pending|send|spawn|await|parse_i32|substring|words|try_read_file|try_clone|try_write_file|try_append_file|receive|cancel|try_pool|matmul_f64|octet|length|as_bytes)\\b|\\bassert\\b"},
+    {"name":"storage.type.befaster","match":"\\b(i32|i64|f64|str|String|Bytes|Vec|Option|Result|Gc|Weak|bool|void)\\b"},
+    {"name":"constant.language.befaster","match":"\\b(true|false)\\b"},
+    {"name":"constant.numeric.befaster","match":"\\b(?:0x[0-9a-fA-F_]+|0b[01_]+|0o[0-7_]+|[0-9][0-9_]*(?:\\.[0-9_]+)?(?:[Ee][+-]?[0-9_]+)?)\\b"},
+    {"name":"entity.name.function.befaster","match":"\\b[A-Za-z_]\\w*(?=\\s*\\()"}
+  ]
+}

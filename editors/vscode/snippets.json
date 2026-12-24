@@ -1,0 +1,85 @@
+{
+  "Principal": {
+    "prefix": "main",
+    "body": [
+      "fn main():",
+      "    ${1:@::out(\"Olá, BeFaster!\")}"
+    ]
+  },
+  "Saída": {
+    "prefix": "out",
+    "body": [
+      "@::out($1)"
+    ]
+  },
+  "Intervalo": {
+    "prefix": "for",
+    "body": [
+      "for ${1:i} in 0..${2:10}:",
+      "    $0"
+    ]
+  },
+  "Array preenchido": {
+    "prefix": "array",
+    "body": [
+      "mut ${1:data} = [${2:0}; ${3:10}]"
+    ]
+  },
+  "Percorrer array": {
+    "prefix": "each",
+    "body": [
+      "for ${1:i} in 0..@::count(${2:data}):",
+      "    @::out(${2:data}[${1:i}])"
+    ]
+  },
+  "Vetor": {
+    "prefix": "vec",
+    "body": [
+      "mut ${1:data}: Vec<${2:i32}> = []"
+    ]
+  },
+  "Transferir String ao GC": {
+    "prefix": "adopt",
+    "body": [
+      "val ${1:node} = @::adopt(move ${2:text})"
+    ]
+  },
+  "Contagem paralela": {
+    "prefix": "parcount",
+    "body": [
+      "@::parallel_count(${1:0}, ${2:10000}, ${3:4}, ${4:predicate})"
+    ]
+  },
+  "Empréstimo de fatia": {
+    "prefix": "slice",
+    "body": [
+      "val ${1:part} = &${2:data}[${3:0}..${4:2}]"
+    ]
+  },
+  "Push com else": {
+    "prefix": "pushelse",
+    "body": [
+      "<<> else:",
+      "    @::out[${1:1}](${2:\"alternativa\"})"
+    ]
+  },
+  "Push com condição": {
+    "prefix": "pushelif",
+    "body": [
+      "<<> elif ${1:condicao}:",
+      "    @::out[${2:1}](${3:\"alternativa\"})"
+    ]
+  },
+  "Biblioteca padrão": {
+    "prefix": "usestd",
+    "body": [
+      "use std::${1|math,stats,search,array|}"
+    ]
+  },
+  "Escrever sem quebra": {
+    "prefix": "write",
+    "body": [
+      "@::write($1)"
+    ]
+  }
+}
