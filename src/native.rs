@@ -27,6 +27,7 @@ fn output(s: &mut [i32]) -> Array {
 }
 unsafe extern "C" {
     fn bfcore_assemble(spans: Array, events: Array, size: i32, stream: Array) -> i32;
+    fn bfcore_type_order(nodes: Array, edges: Array, order: Array) -> i32;
     fn bfcore_declaration(tokens: Array, mode: i32, rows: Array) -> i32;
     fn bfcore_layout(tokens: Array, events: Array, stack: Array) -> i32;
     fn bfcore_postfix(powers: Array, out: Array) -> i32;
@@ -52,6 +53,10 @@ unsafe extern "C" {
 }
 pub(crate) fn assemble(spans: &[i32], events: &[i32], size: i32, stream: &mut [i32]) -> usize {
     unsafe { bfcore_assemble(array(spans), array(events), size, output(stream)) as usize }
+}
+pub(crate) fn type_order(nodes: &mut [i32], edges: &[i32], order: &mut [i32]) -> i32 {
+    debug_assert_eq!(nodes.len(), 4 * order.len());
+    unsafe { bfcore_type_order(output(nodes), array(edges), output(order)) }
 }
 pub(crate) fn declaration(tokens: &[i32], mode: i32, rows: &mut [i32]) -> i32 {
     debug_assert_eq!(tokens.last(), Some(&0));

@@ -1,5 +1,6 @@
 use crate::{Result, hir::*, lexer::Token, parser as ast};
 mod builtins;
+mod order;
 mod patterns;
 use patterns::Enum;
 use std::collections::HashMap;
@@ -97,42 +98,7 @@ pub fn check(unit: ast::Unit) -> Result<Program> {
         loops: 0,
         loans: vec![],
     };
-    // Resolve by-value types before their users, including specializations
-    // synthesized after the source declarations. Bound depth and total fields
-    // to avoid expanding exponentially many nested destructors.
-    let mut pending = unit.types;
-    let mut ordered = Vec::new();
-    let mut widths = HashMap::<String, usize>::new();
-    for _ in 0..64 {
-        if pending.is_empty() {
-            break;
-        }
-        let names: std::collections::HashSet<_> =
-            pending.iter().map(|d| d.name.text.clone()).collect();
-        let mut deferred = vec![];
-        for d in pending {
-            let deps = || d.members.iter().filter_map(|(_, t)| t.as_ref());
-            if deps().any(|t| names.contains(&t.text)) {
-                deferred.push(d);
-            } else {
-                let mut width = d.members.len();
-                for dep in deps() {
-                    width = width.saturating_add(*widths.get(&dep.text).unwrap_or(&0));
-                }
-                if width > 65536 {
-                    return Err(d.name.err("tipo composto grande demais"));
-                }
-                widths.insert(d.name.text.clone(), width);
-                ordered.push(d);
-            }
-        }
-        pending = deferred;
-    }
-    if let Some(d) = pending.first() {
-        return Err(d
-            .name
-            .err("tipo recursivo por valor ou profundidade excedida"));
-    }
+    let ordered = order::resolve(unit.types)?;
     for (number, d) in ordered.into_iter().enumerate() {
         let name = d.name;
         if c.named.contains_key(&name.text)

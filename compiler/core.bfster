@@ -478,6 +478,50 @@ fn assemble(spans: &i32[], events: &i32[], size: i32, stream: &mut i32[]): i32:
         k += 2
     ret k
 
+// Order by-value declarations without recursion. A node holds
+// expanded width, unresolved children, first incoming edge, depth.
+// Edge pairs point to (parent, next). Repeated fields count separately.
+// The output doubles as a queue. The first slot identifies a bad type.
+fn type_order(nodes: &mut i32[], edges: &i32[], order: &mut i32[]): i32:
+    val n = @::count(order)
+    mut tail = 0
+    for i in 0..n:
+        val p = i * 4
+        if nodes[p] > 65536:
+            order[0] = i
+            ret -1
+        if nodes[p + 1] == 0:
+            order[tail] = i
+            tail += 1
+    mut head = 0
+    while head < tail:
+        val p = order[head] * 4
+        head += 1
+        mut e = nodes[p + 2]
+        while e >= 0:
+            val parent = edges[e]
+            val q = parent * 4
+            if nodes[q] > 65536 - nodes[p]:
+                order[0] = parent
+                ret -1
+            nodes[q] += nodes[p]
+            if nodes[q + 3] <= nodes[p + 3]:
+                nodes[q + 3] = nodes[p + 3] + 1
+            if nodes[q + 3] > 64:
+                order[0] = parent
+                ret -3
+            nodes[q + 1] -= 1
+            if nodes[q + 1] == 0:
+                order[tail] = parent
+                tail += 1
+            e = edges[e + 1]
+    if tail < n:
+        for i in 0..n:
+            if nodes[i * 4 + 1] > 0:
+                order[0] = i
+                ret -2
+    ret 0
+
 // Declaration parser. Mode 0 function, 1 struct, 2 enum.
 // Tokens: EOF 0, name 1, Vec 2, mut 3, ( ) { } : , ; & [ ] < > 4..15.
 // Output: next token, optional result index, then triples
@@ -608,6 +652,11 @@ fn api(s: Bytes, spans: &i32[], rows: &mut i32[]): i32:
     ret n
 
 fn main():
+    mut graph = [2, 2, -1, 1, 1, 0, 2, 1]
+    val edges = [0, -1, 0, 0]
+    mut sorted = [0; 2]
+    assert(type_order(&mut graph, &edges, &mut sorted) == 0)
+    assert(sorted[0] == 1 && sorted[1] == 0 && graph[0] == 4)
     val header = [1, 4, 1, 8, 11, 3, 1, 12, 13, 5, 8, 1, 0]
     mut parsed = [0; 12]
     assert(declaration(&header, 0, &mut parsed) == 5)

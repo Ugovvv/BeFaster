@@ -619,6 +619,62 @@ v_k+=2;
 }
 return v_k;
 }
+int32_t bfcore_type_order(Array v_nodes,Array v_edges,Array v_order){
+__auto_type v_n=seed_count(v_order);
+__auto_type v_tail=0;
+__auto_type v_i=-1;
+while(v_i+1<v_n){
+v_i+=1;
+__auto_type v_p=v_i*4;
+if(seed_at(v_nodes,v_p)>65536){
+seed_at(v_order,0)=v_i;
+return -1;
+}
+if(seed_at(v_nodes,v_p+1)==0){
+seed_at(v_order,v_tail)=v_i;
+v_tail+=1;
+}
+}
+__auto_type v_head=0;
+while(v_head<v_tail){
+__auto_type v_p=seed_at(v_order,v_head)*4;
+v_head+=1;
+__auto_type v_e=seed_at(v_nodes,v_p+2);
+while(v_e>=0){
+__auto_type v_parent=seed_at(v_edges,v_e);
+__auto_type v_q=v_parent*4;
+if(seed_at(v_nodes,v_q)>65536-seed_at(v_nodes,v_p)){
+seed_at(v_order,0)=v_parent;
+return -1;
+}
+seed_at(v_nodes,v_q)+=seed_at(v_nodes,v_p);
+if(seed_at(v_nodes,v_q+3)<=seed_at(v_nodes,v_p+3)){
+seed_at(v_nodes,v_q+3)=seed_at(v_nodes,v_p+3)+1;
+}
+if(seed_at(v_nodes,v_q+3)>64){
+seed_at(v_order,0)=v_parent;
+return -3;
+}
+seed_at(v_nodes,v_q+1)-=1;
+if(seed_at(v_nodes,v_q+1)==0){
+seed_at(v_order,v_tail)=v_parent;
+v_tail+=1;
+}
+v_e=seed_at(v_edges,v_e+1);
+}
+}
+if(v_tail<v_n){
+__auto_type v_i=-1;
+while(v_i+1<v_n){
+v_i+=1;
+if(seed_at(v_nodes,v_i*4+1)>0){
+seed_at(v_order,0)=v_i;
+return -2;
+}
+}
+}
+return 0;
+}
 int32_t bfcore_declaration(Array v_tokens,int32_t v_mode,Array v_rows){
 __auto_type v_open=4;
 __auto_type v_close=5;
