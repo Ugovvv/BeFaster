@@ -23,6 +23,7 @@ fn interval_oracle() {
                         for body in [
                             format!("pair({lhs},{rhs})"),
                             format!("val a={lhs};val b={rhs};pair(a,b)"),
+                            format!("if @::arg(0,1)>0{{val a={lhs};val b={rhs};pair(a,b)}}"),
                         ] {
                             let src = format!("{decl}fn main(){{mut v=[0;5];{body}}}");
                             let e = analyze(&src).err();
@@ -37,7 +38,7 @@ fn interval_oracle() {
             }
         }
     }
-    assert_eq!(cases, 3528);
+    assert_eq!(cases, 5292);
 }
 #[test]
 fn uncertain_ranges_and_reallocations_stay_exclusive() {

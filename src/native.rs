@@ -39,7 +39,8 @@ unsafe extern "C" {
     fn bfcore_api(s: Array, spans: Array, rows: Array) -> i32;
     fn bfcore_linear(ops: Array, moved: Array) -> i32;
     fn bfcore_ownership(cfg: Array, ops: Array, states: Array, id: i32, initial: i32) -> i32;
-    fn bfcore_overlap(a: Array, b: Array, offset: i32) -> i32;
+    fn bfcore_loan_block(events: Array, areas: Array, slots: Array, bad: Array) -> i32;
+    fn bfcore_overlap(a: Array, start: i32, b: Array, offset: i32) -> i32;
     fn bfcore_loan(
         cfg: Array,
         ops: Array,
@@ -110,7 +111,23 @@ pub(crate) fn ownership(
     unsafe { bfcore_ownership(array(cfg), array(ops), output(states), id, initial) }
 }
 pub(crate) fn overlap(a: &[i32], b: &[i32]) -> bool {
-    unsafe { bfcore_overlap(array(a), array(b), 0) != 0 }
+    unsafe { bfcore_overlap(array(a), 0, array(b), 0) != 0 }
+}
+pub(crate) fn loan_block(
+    events: &[i32],
+    areas: &[i32],
+    slots: &mut [i32],
+) -> Option<(usize, usize)> {
+    let mut alias = [0];
+    let pos = unsafe {
+        bfcore_loan_block(
+            array(events),
+            array(areas),
+            output(slots),
+            output(&mut alias),
+        )
+    };
+    (pos >= 0).then_some((pos as usize, alias[0] as usize))
 }
 pub(crate) fn loan(
     cfg: &[i32],

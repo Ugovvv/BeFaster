@@ -292,25 +292,69 @@ fn ownership(cfg: &i32[], ops: &i32[], states: &mut i32[], id: i32, initial: i32
 // Regions share an owner. Zero is the entire owner or an unknown range.
 // -1,begin,end encodes a known half-open interval. A positive length
 // followed by member indices identifies a path in a nested record.
-fn overlap(a: &i32[], b: &i32[], offset: i32): i32:
-    val x = a[0]
+fn overlap(a: &i32[], start: i32, b: &i32[], offset: i32): i32:
+    val x = a[start]
     val y = b[offset]
     if x == 0 || y == 0:
         ret 1
     if x == -1 && y == -1:
-        if a[1] == a[2] || b[offset + 1] == b[offset + 2]:
+        if a[start + 1] == a[start + 2] || b[offset + 1] == b[offset + 2]:
             ret 0
-        if a[2] <= b[offset + 1] || b[offset + 2] <= a[1]:
+        if a[start + 2] <= b[offset + 1] || b[offset + 2] <= a[start + 1]:
             ret 0
         ret 1
     if x < 0 || y < 0:
         ret 1
     mut i = 1
     while i <= x && i <= y:
-        if a[i] != b[offset + i]:
+        if a[start + i] != b[offset + i]:
             ret 0
         i += 1
     ret 1
+
+// Single-block reverse liveness. Each root has a list of only its
+// live aliases. Slot = head, prev (-2 inactive), next, root, key, name.
+// An access activates an alias, its declaration retires it in O(1).
+fn loan_block(events: &i32[], areas: &i32[], slots: &mut i32[], bad: &mut i32[]): i32:
+    mut i = @::count(events)
+    while i > 0:
+        i -= 4
+        val id = events[i + 1]
+        val root = slots[id + 3]
+        val prev = slots[id + 1]
+        if events[i] == 5:
+            if prev != -2:
+                val after = slots[id + 2]
+                if prev == -1:
+                    slots[root] = after
+                else:
+                    slots[prev + 2] = after
+                if after >= 0:
+                    slots[after + 1] = prev
+                slots[id + 1] = -2
+            cont
+        if root >= 0 && prev == -2:
+            val head = slots[root]
+            slots[id + 1] = -1
+            slots[id + 2] = head
+            if head >= 0:
+                slots[head + 1] = id
+            slots[root] = id
+        mut key = events[i + 2]
+        val write = key < 0
+        if write:
+            key = -key - 1
+        mut link = slots[id]
+        while link >= 0:
+            mut area = slots[link + 4]
+            val unique = area < 0
+            if unique:
+                area = -area - 1
+            if (unique || write) && overlap(areas, area, areas, key) == 1:
+                bad[0] = slots[link + 5]
+                ret events[i + 3]
+            link = slots[link + 2]
+    ret -1
 
 // A borrow remains live until its last reachable use, including backedges.
 fn loan(cfg: &i32[], ops: &i32[], states: &mut i32[], alias: i32, owner: i32, exclusive: i32, areas: &i32[], region: &i32[]): i32:
@@ -341,7 +385,7 @@ fn loan(cfg: &i32[], ops: &i32[], states: &mut i32[], alias: i32, owner: i32, ex
                         val write = key < 0
                         if write:
                             key = -key - 1
-                        if (exclusive == 1 || write) && overlap(region, areas, key) == 1:
+                        if (exclusive == 1 || write) && overlap(region, 0, areas, key) == 1:
                             ret ops[i + 3]
             if active && states[b] != 2:
                 states[b] = 2
@@ -684,9 +728,12 @@ fn main():
     mut flags = [0]
     assert(linear(&commands, &mut flags) == 4)
     assert(ownership(&data, &data, &mut out, 1, 1) == -1)
+    val accesses = [6, 0, -1, 22, 6, 6, 0, 23]
+    mut slots = [-1, -2, -1, -1, 0, 10, -1, -2, -1, 0, 0, 11]
+    assert(loan_block(&accesses, &data, &mut slots, &mut out) == 22 && out[0] == 11)
     val left = [-1, 0, 2]
     val right = [-1, 2, 4]
-    assert(overlap(&left, &right, 0) == 0)
-    assert(overlap(&left, &left, 0) == 1)
+    assert(overlap(&left, 0, &right, 0) == 0)
+    assert(overlap(&left, 0, &left, 0) == 1)
     assert(loan(&data, &data, &mut out, 1, 2, 0, &data, &data) == -1)
     assert(binary_rule("==", 1) == 1)

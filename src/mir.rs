@@ -470,6 +470,10 @@ impl Graph {
                 }
             }
         }
+        if !dump && self.blocks.len() == 1 && self.loans.len() >= 2 {
+            self.block_loans(&ops, &mut areas, symbols)?;
+            return Ok(inputs);
+        }
         for (&alias, &(owner, exclusive, ref region)) in &self.loans {
             for (state, input) in states.iter_mut().zip(&inputs) {
                 *state = input.is_some() as i32;
@@ -484,16 +488,62 @@ impl Graph {
                 (&areas, region.data()),
             );
             if pos >= 0 {
-                let name = symbols
-                    .iter()
-                    .find(|s| s.token.pos == alias)
-                    .map_or("?", |s| &s.token.text);
-                return Err(Token::new(pos as usize, " ").err(format!(
-                    "acesso conflita com empréstimo '{name}' ainda em uso"
-                )));
+                return Err(conflict(pos as usize, alias, symbols));
             }
         }
         Ok(inputs)
+    }
+    // Project only relevant roots and aliases into dense slots. The
+    // native kernel maintains liveness. MIR dumps use the CFG solver.
+    fn block_loans(
+        &self,
+        ops: &[i32],
+        areas: &mut Vec<i32>,
+        symbols: &[hir::Symbol],
+    ) -> Result<()> {
+        use std::collections::HashMap;
+        let mut offsets = HashMap::with_capacity(2 * self.loans.len());
+        let mut slots = Vec::new();
+        let mut slot = |id: Id| -> Result<usize> {
+            if slots.len() > i32::MAX as usize - 6 {
+                return Err(Token::new(0, "").err("MIR grande demais"));
+            }
+            Ok(*offsets.entry(id as i32).or_insert_with(|| {
+                let off = slots.len();
+                slots.extend([-1, -2, -1, -1, 0, id as i32]);
+                off
+            }))
+        };
+        for (&alias, (owner, _, _)) in &self.loans {
+            slot(alias)?;
+            slot(*owner)?;
+        }
+        for (&alias, (owner, exclusive, region)) in &self.loans {
+            let off = offsets[&(alias as i32)];
+            let at = areas.len();
+            areas.extend_from_slice(region.data());
+            if areas.len() >= i32::MAX as usize {
+                return Err(Token::new(alias, "").err("MIR grande demais"));
+            }
+            slots[off + 3] = offsets[&(*owner as i32)] as i32;
+            slots[off + 4] = if *exclusive {
+                -(at as i32) - 1
+            } else {
+                at as i32
+            };
+        }
+        let mut events = vec![];
+        for &[kind, id, key, pos] in ops.as_chunks::<4>().0 {
+            if matches!(kind, 5 | 6)
+                && let Some(&offset) = offsets.get(&id)
+            {
+                events.extend([kind, offset as i32, key, pos]);
+            }
+        }
+        if let Some((pos, alias)) = crate::native::loan_block(&events, areas, &mut slots) {
+            return Err(conflict(pos, alias, symbols));
+        }
+        Ok(())
     }
     pub fn verify(&self, args: &[(Id, hir::Type)], symbols: &[hir::Symbol]) -> Result<bool> {
         let input = self.solve(params(args), symbols, false)?;
@@ -508,6 +558,15 @@ fn params(args: &[(Id, hir::Type)]) -> Live {
     args.iter()
         .filter_map(|(id, t)| t.tracked().then_some(*id))
         .collect()
+}
+fn conflict(pos: usize, alias: Id, symbols: &[hir::Symbol]) -> crate::Error {
+    let name = symbols
+        .iter()
+        .find(|s| s.token.pos == alias)
+        .map_or("?", |s| &s.token.text);
+    Token::new(pos, " ").err(format!(
+        "acesso conflita com empréstimo '{name}' ainda em uso"
+    ))
 }
 fn moved(pos: usize, id: Id, symbols: &[hir::Symbol]) -> crate::Error {
     let name = symbols
