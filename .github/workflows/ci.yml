@@ -1,0 +1,63 @@
+name: BeFaster
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: CC=gcc cargo test --locked
+      - run: CC=clang cargo test --locked
+      - run: cargo build --release --locked
+      - run: python3 scripts/bootstrap.py target/release/bfster --check
+      - run: bash scripts/selfhost.sh
+      - run: HOST_CC=clang bash scripts/bootstrap-clean.sh
+      - run: CC=clang bash scripts/selfhost.sh --from-c
+      - run: python3 tests/matrix13.py
+      - run: cargo test --features reference-core --locked --test native
+      - run: target/release/bfster test compiler --release
+      - run: cargo test --release --locked
+      - run: bash tests/sanitize.sh
+      - run: bash scripts/races.sh
+      - run: python3 tests/ownership_trace.py
+      - run: python3 tests/gc_model.py
+      - run: target/release/bfster test examples --release
+      - run: target/release/bfster test --release
+      - run: npm ci && npm run package
+        working-directory: editors/vscode
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked --bin bfster
+      - run: CC=clang bash scripts/selfhost.sh --from-c
+      - run: target/release/bfster run tests/patterns.bfster --release
+      - run: target/release/bfster run tests/tasks.bfster --release
+      - run: target/release/bfster run tests/cancel.bfster --release
+      - run: target/release/bfster run tests/kernels.bfster --release
+      - run: target/release/bfster run tests/results13.bfster --release
+      - run: python3 tests/matrix13.py
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-rust
+      - shell: msys2 {0}
+        run: |
+          set -eu
+          cargo build --release --locked --bin bfster
+          target/release/bfster run tests/patterns.bfster --release
+          target/release/bfster run tests/tasks.bfster --release
+          target/release/bfster run tests/cancel.bfster --release
+          target/release/bfster run tests/kernels.bfster --release
+          target/release/bfster run tests/results13.bfster --release
+          target/release/bfster run benchmarks/beta13/matrix.bfster --release -- 224 | tr -d '\r' | grep -x 67435424

@@ -1,0 +1,5 @@
+# 002 — Verificação, em pesquisa
+
+O [Rattle](https://github.com/anthropics/rattle/blob/main/rattle/README.md) liga contratos e provas à sua MIR e descreve um teorema de backend para programas sem código estrangeiro. As hipóteses incluem o ambiente de execução e permitem falhas de recursos. O [AnTT](https://github.com/anthropics/rattle/blob/main/antt/README.md) distingue um núcleo rápido de uma segunda checagem dos termos elaborados. A confiança se estende a ferramentas e extensões utilizadas. O [repositório](https://github.com/anthropics/rattle) identifica Apache-2.0 com exceções por diretório e ressalvas sobre execução sem provas.
+
+Para a BeFaster, o primeiro candidato é especificar operações de inteiros e comparar a HIR antes e depois da redução de constantes, incluindo falhas, efeitos e curto-circuito. Uma MIR explícita permitiria depois gerar obrigações locais de pré e pós-condições. Uma prova sobre HIR precisaria de uma ponte adicional até o C e o executável. Integrar SMT ou um núcleo externo agora aumentaria a base de confiança e as dependências sem essa ponte. Nenhum desses projetos foi incorporado. A versão 0.1 não tem prova formal.
