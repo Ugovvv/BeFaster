@@ -450,6 +450,90 @@ fn assemble(spans: &i32[], events: &i32[], size: i32, stream: &mut i32[]): i32:
         k += 2
     ret k
 
+// Declaration parser. Mode 0 function, 1 struct, 2 enum.
+// Tokens: EOF 0, name 1, Vec 2, mut 3, ( ) { } : , ; & [ ] < > 4..15.
+// Output: next token, optional result index, then triples
+// (member name, type begin, type end). Errors keep the offending index.
+fn declaration(tokens: &i32[], mode: i32, rows: &mut i32[]): i32:
+    mut open = 4
+    mut close = 5
+    if mode != 0:
+        open = 6
+        close = 7
+    rows[0] = 0
+    rows[1] = -1
+    if tokens[0] != 1 && tokens[0] != 2:
+        ret -1
+    rows[0] = 1
+    if tokens[1] != open:
+        ret -open
+    mut i = 2
+    mut n = 2
+    while tokens[i] != close:
+        rows[0] = i
+        if tokens[i] != 1 && tokens[i] != 2:
+            ret -1
+        rows[n] = i
+        i += 1
+        rows[n + 1] = -1
+        rows[n + 2] = -1
+        if mode != 2 || tokens[i] == 4:
+            rows[0] = i
+            if mode != 2 && tokens[i] != 8:
+                ret -8
+            i += 1
+            rows[n + 1] = i
+            if mode == 0 && tokens[i] == 11:
+                i += 1
+                if tokens[i] == 3:
+                    i += 1
+            rows[0] = i
+            if tokens[i] != 1 && tokens[i] != 2:
+                ret -1
+            val vec = tokens[i] == 2
+            i += 1
+            if mode == 0 && vec && tokens[i] == 14:
+                i += 1
+                rows[0] = i
+                if tokens[i] != 1 && tokens[i] != 2:
+                    ret -1
+                i += 1
+                rows[0] = i
+                if tokens[i] != 15:
+                    ret -15
+                i += 1
+            if mode == 0 && tokens[i] == 12:
+                i += 1
+                rows[0] = i
+                if tokens[i] != 13:
+                    ret -13
+                i += 1
+            rows[n + 2] = i
+            if mode == 2:
+                rows[0] = i
+                if tokens[i] != 5:
+                    ret -5
+                i += 1
+        n += 3
+        if tokens[i] != 9 && !(mode != 0 && tokens[i] == 10):
+            brk
+        i += 1
+        if mode != 0 && tokens[i] == 10:
+            i += 1
+    rows[0] = i
+    if tokens[i] != close:
+        ret -close
+    i += 1
+    if mode == 0 && tokens[i] == 8:
+        i += 1
+        rows[0] = i
+        if tokens[i] != 1 && tokens[i] != 2:
+            ret -1
+        rows[1] = i
+        i += 1
+    rows[0] = i
+    ret n
+
 // Top-level public API projection. Spans exclude literals and comments
 // from delimiter detection. Every row is [kind, begin, end].
 fn api(s: Bytes, spans: &i32[], rows: &mut i32[]): i32:
@@ -496,6 +580,10 @@ fn api(s: Bytes, spans: &i32[], rows: &mut i32[]): i32:
     ret n
 
 fn main():
+    val header = [1, 4, 1, 8, 11, 3, 1, 12, 13, 5, 8, 1, 0]
+    mut parsed = [0; 12]
+    assert(declaration(&header, 0, &mut parsed) == 5)
+    assert(parsed[0] == 12 && parsed[1] == 11 && parsed[3] == 4 && parsed[4] == 9)
     val pairs = [1, 0, 7, 4, 0, 0]
     mut events = [0; 3]
     mut stack = [0; 3]

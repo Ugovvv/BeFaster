@@ -1,4 +1,6 @@
+mod headers;
 use crate::{Result, lexer::Token};
+use headers::{Header, Mode};
 
 #[derive(Debug)]
 pub struct Function {
@@ -122,37 +124,14 @@ pub fn parse(tokens: Vec<Token>) -> Result<Unit> {
     }
     while p.at("struct") || p.at("enum") {
         let enumeration = p.take().text == "enum";
-        let name = p.ident()?;
-        p.need("{")?;
-        let mut members = vec![];
-        let mut seen = std::collections::HashSet::new();
-        while !p.at("}") {
-            let field = p.ident()?;
-            if !seen.insert(field.text.clone()) {
-                return Err(field.err("membro duplicado"));
-            }
-            let ty = if enumeration {
-                if p.eat("(") {
-                    let ty = p.ident()?;
-                    p.need(")")?;
-                    Some(ty)
-                } else {
-                    None
-                }
-            } else {
-                p.need(":")?;
-                Some(p.ident()?)
-            };
-            members.push((field, ty));
-            if !p.eat(",") && !p.eat(";") {
-                break;
-            }
-            p.eat(";");
-        }
+        let Header { name, members, .. } = p.header(if enumeration {
+            Mode::Enum
+        } else {
+            Mode::Struct
+        })?;
         if members.is_empty() {
             return Err(name.err("tipo vazio"));
         }
-        p.need("}")?;
         p.eat(";");
         types.push(Declaration {
             name,
@@ -162,20 +141,15 @@ pub fn parse(tokens: Vec<Token>) -> Result<Unit> {
     }
     while !p.at("") {
         p.need("fn")?;
-        let name = p.ident()?;
-        p.need("(")?;
-        let mut params = vec![];
-        while !p.at(")") {
-            let id = p.ident()?;
-            p.need(":")?;
-            let param = p.type_name()?;
-            params.push((id, param));
-            if !p.eat(",") {
-                break;
-            }
-        }
-        p.need(")")?;
-        let result = if p.eat(":") { Some(p.ident()?) } else { None };
+        let Header {
+            name,
+            members,
+            result,
+        } = p.header(Mode::Function)?;
+        let params = members
+            .into_iter()
+            .map(|(id, t)| (id, t.expect("parâmetro tipado pelo núcleo")))
+            .collect();
         let body = p.block()?;
         fns.push(Function {
             name,

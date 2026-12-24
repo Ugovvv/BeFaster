@@ -16,7 +16,8 @@ int32_t bfcore_binary_rule(const char * v10631, int32_t v10640);
 int32_t bfcore_postfix(Array v11193, Array v11209);
 int32_t bfcore_layout(Array v11900, Array v11916, Array v11936);
 int32_t bfcore_assemble(Array v14017, Array v14032, int32_t v14048, Array v14059);
-int32_t bfcore_api(Array v14917, Array v14927, Array v14942);
+int32_t bfcore_declaration(Array v15052, int32_t v15068, Array v15079);
+int32_t bfcore_api(Array v17277, Array v17287, Array v17302);
 static bool bfcore_letter(int32_t v151) {
 int32_t t1 = v151;
 bool t2 = t1 == ((int32_t)95LL);
@@ -2142,270 +2143,650 @@ v14093 = t1171;
 int32_t t1172 = v14093;
 return t1172;
 }
-int32_t bfcore_api(Array v14917, Array v14927, Array v14942) {
-int32_t v14974 = ((int32_t)0LL);
-int32_t v14988 = ((int32_t)0LL);
-int32_t v15002 = ((int32_t)0LL);
+int32_t bfcore_declaration(Array v15052, int32_t v15068, Array v15079) {
+int32_t v15111 = ((int32_t)4LL);
+int32_t v15128 = ((int32_t)5LL);
+int32_t t1173 = v15068;
+bool t1174 = t1173 != ((int32_t)0LL);
+if (t1174) {
+v15111 = ((int32_t)6LL);
+v15128 = ((int32_t)7LL);
+} else {
+}
+int32_t t1175 = checked_index(((int32_t)0LL), v15079.len, 463);
+((int32_t *)v15079.data)[t1175] = ((int32_t)0LL);
+int32_t t1176 = checked_index(((int32_t)1LL), v15079.len, 464);
+((int32_t *)v15079.data)[t1176] = ((int32_t)-1LL);
+int32_t t1177 = checked_index(((int32_t)0LL), v15052.len, 465);
+int32_t t1178 = ((int32_t *)v15052.data)[t1177];
+bool t1179 = t1178 != ((int32_t)1LL);
+bool t1180 = t1179;
+if (t1180) {
+int32_t t1181 = checked_index(((int32_t)0LL), v15052.len, 465);
+int32_t t1182 = ((int32_t *)v15052.data)[t1181];
+bool t1183 = t1182 != ((int32_t)2LL);
+t1180 = t1183; }
+if (t1180) {
+return ((int32_t)-1LL);
+} else {
+}
+int32_t t1184 = checked_index(((int32_t)0LL), v15079.len, 467);
+((int32_t *)v15079.data)[t1184] = ((int32_t)1LL);
+int32_t t1185 = checked_index(((int32_t)1LL), v15052.len, 468);
+int32_t t1186 = ((int32_t *)v15052.data)[t1185];
+int32_t t1187 = v15111;
+bool t1188 = t1186 != t1187;
+if (t1188) {
+int32_t t1189 = v15111;
+int32_t t1190 = sub_i32(0, t1189, 469);
+return t1190;
+} else {
+}
+int32_t v15348 = ((int32_t)2LL);
+int32_t v15362 = ((int32_t)2LL);
 for (;;) {
-int32_t t1173 = v14974;
-int32_t t1174 = v14927.len;
-bool t1175 = t1173 < t1174;
-if (!(t1175)) break;
-int32_t t1176 = v14974;
-int32_t t1177 = checked_index(t1176, v14927.len, 460);
-int32_t t1178 = ((int32_t *)v14927.data)[t1177];
-int32_t v15056 = t1178;
-int32_t t1179 = v14974;
-int32_t t1180 = add_i32(t1179, ((int32_t)1LL), 461);
-int32_t t1181 = checked_index(t1180, v14927.len, 461);
-int32_t t1182 = ((int32_t *)v14927.data)[t1181];
-int32_t v15081 = t1182;
-int32_t t1183 = v15056;
-int32_t t1184 = bf_text_octet(v14917, t1183, 462);
-int32_t v15110 = t1184;
-int32_t t1185 = v15110;
-bool t1186 = t1185 == ((int32_t)123LL);
-if (t1186) {
-int32_t t1187 = v15002;
-int32_t t1188 = add_i32(t1187, ((int32_t)1LL), 464);
-v15002 = t1188;
-} else {
-int32_t t1189 = v15110;
-bool t1190 = t1189 == ((int32_t)125LL);
-if (t1190) {
-int32_t t1191 = v15002;
-int32_t t1192 = sub_i32(t1191, ((int32_t)1LL), 466);
-v15002 = t1192;
-} else {
-}
-}
-int32_t v15233 = ((int32_t)0LL);
-int32_t t1193 = v15002;
-bool t1194 = t1193 == ((int32_t)0LL);
-if (t1194) {
-int32_t t1195 = v15110;
-bool t1196 = t1195 == ((int32_t)102LL);
-bool t1197 = t1196;
-if (t1197) {
-int32_t t1198 = v15081;
-int32_t t1199 = v15056;
-int32_t t1200 = add_i32(t1199, ((int32_t)2LL), 469);
-bool t1201 = t1198 == t1200;
-t1197 = t1201; }
-bool t1202 = t1197;
+int32_t t1191 = v15348;
+int32_t t1192 = checked_index(t1191, v15052.len, 472);
+int32_t t1193 = ((int32_t *)v15052.data)[t1192];
+int32_t t1194 = v15128;
+bool t1195 = t1193 != t1194;
+if (!(t1195)) break;
+int32_t t1196 = checked_index(((int32_t)0LL), v15079.len, 473);
+int32_t t1197 = v15348;
+((int32_t *)v15079.data)[t1196] = t1197;
+int32_t t1198 = v15348;
+int32_t t1199 = checked_index(t1198, v15052.len, 474);
+int32_t t1200 = ((int32_t *)v15052.data)[t1199];
+bool t1201 = t1200 != ((int32_t)1LL);
+bool t1202 = t1201;
 if (t1202) {
-int32_t t1203 = v15056;
-int32_t t1204 = add_i32(t1203, ((int32_t)1LL), 469);
-int32_t t1205 = bf_text_octet(v14917, t1204, 469);
-bool t1206 = t1205 == ((int32_t)110LL);
+int32_t t1203 = v15348;
+int32_t t1204 = checked_index(t1203, v15052.len, 474);
+int32_t t1205 = ((int32_t *)v15052.data)[t1204];
+bool t1206 = t1205 != ((int32_t)2LL);
 t1202 = t1206; }
 if (t1202) {
-v15233 = ((int32_t)1LL);
+return ((int32_t)-1LL);
 } else {
-int32_t t1207 = v15110;
-bool t1208 = t1207 == ((int32_t)115LL);
-bool t1209 = t1208;
-if (t1209) {
-int32_t t1210 = v15081;
-int32_t t1211 = v15056;
-int32_t t1212 = add_i32(t1211, ((int32_t)6LL), 471);
-bool t1213 = t1210 == t1212;
-t1209 = t1213; }
-bool t1214 = t1209;
-if (t1214) {
-int32_t t1215 = v15056;
-int32_t t1216 = add_i32(t1215, ((int32_t)1LL), 471);
-int32_t t1217 = bf_text_octet(v14917, t1216, 471);
-bool t1218 = t1217 == ((int32_t)116LL);
-t1214 = t1218; }
-bool t1219 = t1214;
-if (t1219) {
-int32_t t1220 = v15056;
-int32_t t1221 = add_i32(t1220, ((int32_t)2LL), 471);
-int32_t t1222 = bf_text_octet(v14917, t1221, 471);
-bool t1223 = t1222 == ((int32_t)114LL);
-t1219 = t1223; }
-bool t1224 = t1219;
-if (t1224) {
-int32_t t1225 = v15056;
-int32_t t1226 = add_i32(t1225, ((int32_t)3LL), 471);
-int32_t t1227 = bf_text_octet(v14917, t1226, 471);
-bool t1228 = t1227 == ((int32_t)117LL);
-t1224 = t1228; }
-bool t1229 = t1224;
+}
+int32_t t1207 = v15362;
+int32_t t1208 = checked_index(t1207, v15079.len, 476);
+int32_t t1209 = v15348;
+((int32_t *)v15079.data)[t1208] = t1209;
+int32_t t1210 = v15348;
+int32_t t1211 = add_i32(t1210, ((int32_t)1LL), 477);
+v15348 = t1211;
+int32_t t1212 = v15362;
+int32_t t1213 = add_i32(t1212, ((int32_t)1LL), 478);
+int32_t t1214 = checked_index(t1213, v15079.len, 478);
+((int32_t *)v15079.data)[t1214] = ((int32_t)-1LL);
+int32_t t1215 = v15362;
+int32_t t1216 = add_i32(t1215, ((int32_t)2LL), 479);
+int32_t t1217 = checked_index(t1216, v15079.len, 479);
+((int32_t *)v15079.data)[t1217] = ((int32_t)-1LL);
+int32_t t1218 = v15068;
+bool t1219 = t1218 != ((int32_t)2LL);
+bool t1220 = t1219;
+if (!t1220) {
+int32_t t1221 = v15348;
+int32_t t1222 = checked_index(t1221, v15052.len, 480);
+int32_t t1223 = ((int32_t *)v15052.data)[t1222];
+bool t1224 = t1223 == ((int32_t)4LL);
+t1220 = t1224; }
+if (t1220) {
+int32_t t1225 = checked_index(((int32_t)0LL), v15079.len, 481);
+int32_t t1226 = v15348;
+((int32_t *)v15079.data)[t1225] = t1226;
+int32_t t1227 = v15068;
+bool t1228 = t1227 != ((int32_t)2LL);
+bool t1229 = t1228;
 if (t1229) {
-int32_t t1230 = v15056;
-int32_t t1231 = add_i32(t1230, ((int32_t)4LL), 471);
-int32_t t1232 = bf_text_octet(v14917, t1231, 471);
-bool t1233 = t1232 == ((int32_t)99LL);
+int32_t t1230 = v15348;
+int32_t t1231 = checked_index(t1230, v15052.len, 482);
+int32_t t1232 = ((int32_t *)v15052.data)[t1231];
+bool t1233 = t1232 != ((int32_t)8LL);
 t1229 = t1233; }
-bool t1234 = t1229;
-if (t1234) {
-int32_t t1235 = v15056;
-int32_t t1236 = add_i32(t1235, ((int32_t)5LL), 471);
-int32_t t1237 = bf_text_octet(v14917, t1236, 471);
-bool t1238 = t1237 == ((int32_t)116LL);
-t1234 = t1238; }
-if (t1234) {
-v15233 = ((int32_t)2LL);
-} else {
-int32_t t1239 = v15110;
-bool t1240 = t1239 == ((int32_t)101LL);
-bool t1241 = t1240;
-if (t1241) {
-int32_t t1242 = v15081;
-int32_t t1243 = v15056;
-int32_t t1244 = add_i32(t1243, ((int32_t)4LL), 473);
-bool t1245 = t1242 == t1244;
-t1241 = t1245; }
-bool t1246 = t1241;
-if (t1246) {
-int32_t t1247 = v15056;
-int32_t t1248 = add_i32(t1247, ((int32_t)1LL), 473);
-int32_t t1249 = bf_text_octet(v14917, t1248, 473);
-bool t1250 = t1249 == ((int32_t)110LL);
-t1246 = t1250; }
-bool t1251 = t1246;
-if (t1251) {
-int32_t t1252 = v15056;
-int32_t t1253 = add_i32(t1252, ((int32_t)2LL), 473);
-int32_t t1254 = bf_text_octet(v14917, t1253, 473);
-bool t1255 = t1254 == ((int32_t)117LL);
-t1251 = t1255; }
-bool t1256 = t1251;
-if (t1256) {
-int32_t t1257 = v15056;
-int32_t t1258 = add_i32(t1257, ((int32_t)3LL), 473);
-int32_t t1259 = bf_text_octet(v14917, t1258, 473);
-bool t1260 = t1259 == ((int32_t)109LL);
-t1256 = t1260; }
-if (t1256) {
-v15233 = ((int32_t)3LL);
+if (t1229) {
+return ((int32_t)-8LL);
 } else {
 }
-}
+int32_t t1234 = v15348;
+int32_t t1235 = add_i32(t1234, ((int32_t)1LL), 484);
+v15348 = t1235;
+int32_t t1236 = v15362;
+int32_t t1237 = add_i32(t1236, ((int32_t)1LL), 485);
+int32_t t1238 = checked_index(t1237, v15079.len, 485);
+int32_t t1239 = v15348;
+((int32_t *)v15079.data)[t1238] = t1239;
+int32_t t1240 = v15068;
+bool t1241 = t1240 == ((int32_t)0LL);
+bool t1242 = t1241;
+if (t1242) {
+int32_t t1243 = v15348;
+int32_t t1244 = checked_index(t1243, v15052.len, 486);
+int32_t t1245 = ((int32_t *)v15052.data)[t1244];
+bool t1246 = t1245 == ((int32_t)11LL);
+t1242 = t1246; }
+if (t1242) {
+int32_t t1247 = v15348;
+int32_t t1248 = add_i32(t1247, ((int32_t)1LL), 487);
+v15348 = t1248;
+int32_t t1249 = v15348;
+int32_t t1250 = checked_index(t1249, v15052.len, 488);
+int32_t t1251 = ((int32_t *)v15052.data)[t1250];
+bool t1252 = t1251 == ((int32_t)3LL);
+if (t1252) {
+int32_t t1253 = v15348;
+int32_t t1254 = add_i32(t1253, ((int32_t)1LL), 489);
+v15348 = t1254;
+} else {
 }
 } else {
 }
-int32_t t1261 = v15233;
-bool t1262 = t1261 != ((int32_t)0LL);
-if (t1262) {
-int32_t t1263 = v15081;
-int32_t v15760 = t1263;
-int32_t t1264 = v14974;
-int32_t t1265 = add_i32(t1264, ((int32_t)2LL), 477);
-int32_t v15784 = t1265;
-for (;;) {
-int32_t t1266 = v15784;
-int32_t t1267 = v14927.len;
-bool t1268 = t1266 < t1267;
-if (!(t1268)) break;
-int32_t t1269 = v15784;
-int32_t t1270 = checked_index(t1269, v14927.len, 479);
-int32_t t1271 = ((int32_t *)v14927.data)[t1270];
-int32_t v15853 = t1271;
-int32_t t1272 = v15784;
-int32_t t1273 = add_i32(t1272, ((int32_t)1LL), 480);
-int32_t t1274 = checked_index(t1273, v14927.len, 480);
-int32_t t1275 = ((int32_t *)v14927.data)[t1274];
-int32_t v15887 = t1275;
-int32_t t1276 = v15853;
-int32_t t1277 = bf_text_octet(v14917, t1276, 481);
-bool t1278 = t1277 == ((int32_t)123LL);
-if (t1278) {
+int32_t t1255 = checked_index(((int32_t)0LL), v15079.len, 490);
+int32_t t1256 = v15348;
+((int32_t *)v15079.data)[t1255] = t1256;
+int32_t t1257 = v15348;
+int32_t t1258 = checked_index(t1257, v15052.len, 491);
+int32_t t1259 = ((int32_t *)v15052.data)[t1258];
+bool t1260 = t1259 != ((int32_t)1LL);
+bool t1261 = t1260;
+if (t1261) {
+int32_t t1262 = v15348;
+int32_t t1263 = checked_index(t1262, v15052.len, 491);
+int32_t t1264 = ((int32_t *)v15052.data)[t1263];
+bool t1265 = t1264 != ((int32_t)2LL);
+t1261 = t1265; }
+if (t1261) {
+return ((int32_t)-1LL);
+} else {
+}
+int32_t t1266 = v15348;
+int32_t t1267 = checked_index(t1266, v15052.len, 493);
+int32_t t1268 = ((int32_t *)v15052.data)[t1267];
+bool t1269 = t1268 == ((int32_t)2LL);
+bool v15987 = t1269;
+int32_t t1270 = v15348;
+int32_t t1271 = add_i32(t1270, ((int32_t)1LL), 494);
+v15348 = t1271;
+int32_t t1272 = v15068;
+bool t1273 = t1272 == ((int32_t)0LL);
+bool t1274 = t1273;
+if (t1274) {
+bool t1275 = v15987;
+t1274 = t1275; }
+bool t1276 = t1274;
+if (t1276) {
+int32_t t1277 = v15348;
+int32_t t1278 = checked_index(t1277, v15052.len, 495);
+int32_t t1279 = ((int32_t *)v15052.data)[t1278];
+bool t1280 = t1279 == ((int32_t)14LL);
+t1276 = t1280; }
+if (t1276) {
+int32_t t1281 = v15348;
+int32_t t1282 = add_i32(t1281, ((int32_t)1LL), 496);
+v15348 = t1282;
+int32_t t1283 = checked_index(((int32_t)0LL), v15079.len, 497);
+int32_t t1284 = v15348;
+((int32_t *)v15079.data)[t1283] = t1284;
+int32_t t1285 = v15348;
+int32_t t1286 = checked_index(t1285, v15052.len, 498);
+int32_t t1287 = ((int32_t *)v15052.data)[t1286];
+bool t1288 = t1287 != ((int32_t)1LL);
+bool t1289 = t1288;
+if (t1289) {
+int32_t t1290 = v15348;
+int32_t t1291 = checked_index(t1290, v15052.len, 498);
+int32_t t1292 = ((int32_t *)v15052.data)[t1291];
+bool t1293 = t1292 != ((int32_t)2LL);
+t1289 = t1293; }
+if (t1289) {
+return ((int32_t)-1LL);
+} else {
+}
+int32_t t1294 = v15348;
+int32_t t1295 = add_i32(t1294, ((int32_t)1LL), 500);
+v15348 = t1295;
+int32_t t1296 = checked_index(((int32_t)0LL), v15079.len, 501);
+int32_t t1297 = v15348;
+((int32_t *)v15079.data)[t1296] = t1297;
+int32_t t1298 = v15348;
+int32_t t1299 = checked_index(t1298, v15052.len, 502);
+int32_t t1300 = ((int32_t *)v15052.data)[t1299];
+bool t1301 = t1300 != ((int32_t)15LL);
+if (t1301) {
+return ((int32_t)-15LL);
+} else {
+}
+int32_t t1302 = v15348;
+int32_t t1303 = add_i32(t1302, ((int32_t)1LL), 504);
+v15348 = t1303;
+} else {
+}
+int32_t t1304 = v15068;
+bool t1305 = t1304 == ((int32_t)0LL);
+bool t1306 = t1305;
+if (t1306) {
+int32_t t1307 = v15348;
+int32_t t1308 = checked_index(t1307, v15052.len, 505);
+int32_t t1309 = ((int32_t *)v15052.data)[t1308];
+bool t1310 = t1309 == ((int32_t)12LL);
+t1306 = t1310; }
+if (t1306) {
+int32_t t1311 = v15348;
+int32_t t1312 = add_i32(t1311, ((int32_t)1LL), 506);
+v15348 = t1312;
+int32_t t1313 = checked_index(((int32_t)0LL), v15079.len, 507);
+int32_t t1314 = v15348;
+((int32_t *)v15079.data)[t1313] = t1314;
+int32_t t1315 = v15348;
+int32_t t1316 = checked_index(t1315, v15052.len, 508);
+int32_t t1317 = ((int32_t *)v15052.data)[t1316];
+bool t1318 = t1317 != ((int32_t)13LL);
+if (t1318) {
+return ((int32_t)-13LL);
+} else {
+}
+int32_t t1319 = v15348;
+int32_t t1320 = add_i32(t1319, ((int32_t)1LL), 510);
+v15348 = t1320;
+} else {
+}
+int32_t t1321 = v15362;
+int32_t t1322 = add_i32(t1321, ((int32_t)2LL), 511);
+int32_t t1323 = checked_index(t1322, v15079.len, 511);
+int32_t t1324 = v15348;
+((int32_t *)v15079.data)[t1323] = t1324;
+int32_t t1325 = v15068;
+bool t1326 = t1325 == ((int32_t)2LL);
+if (t1326) {
+int32_t t1327 = checked_index(((int32_t)0LL), v15079.len, 513);
+int32_t t1328 = v15348;
+((int32_t *)v15079.data)[t1327] = t1328;
+int32_t t1329 = v15348;
+int32_t t1330 = checked_index(t1329, v15052.len, 514);
+int32_t t1331 = ((int32_t *)v15052.data)[t1330];
+bool t1332 = t1331 != ((int32_t)5LL);
+if (t1332) {
+return ((int32_t)-5LL);
+} else {
+}
+int32_t t1333 = v15348;
+int32_t t1334 = add_i32(t1333, ((int32_t)1LL), 516);
+v15348 = t1334;
+} else {
+}
+} else {
+}
+int32_t t1335 = v15362;
+int32_t t1336 = add_i32(t1335, ((int32_t)3LL), 517);
+v15362 = t1336;
+int32_t t1337 = v15348;
+int32_t t1338 = checked_index(t1337, v15052.len, 518);
+int32_t t1339 = ((int32_t *)v15052.data)[t1338];
+bool t1340 = t1339 != ((int32_t)9LL);
+bool t1341 = t1340;
+if (t1341) {
+int32_t t1342 = v15068;
+bool t1343 = t1342 != ((int32_t)0LL);
+bool t1344 = t1343;
+if (t1344) {
+int32_t t1345 = v15348;
+int32_t t1346 = checked_index(t1345, v15052.len, 518);
+int32_t t1347 = ((int32_t *)v15052.data)[t1346];
+bool t1348 = t1347 == ((int32_t)10LL);
+t1344 = t1348; }
+bool t1349 = !(t1344);
+t1341 = t1349; }
+if (t1341) {
 break;
 } else {
 }
-int32_t t1279 = v15853;
-int32_t t1280 = bf_text_octet(v14917, t1279, 483);
-bool t1281 = t1280 == ((int32_t)58LL);
-bool t1282 = t1281;
-if (t1282) {
-int32_t t1283 = v15887;
-int32_t t1284 = v15853;
-int32_t t1285 = add_i32(t1284, ((int32_t)1LL), 483);
-bool t1286 = t1283 == t1285;
-t1282 = t1286; }
-if (t1282) {
-int32_t t1287 = v15887;
-int32_t v16054 = t1287;
-for (;;) {
-int32_t t1288 = v16054;
-int32_t t1289 = bf_text_length(v14917, 485);
-bool t1290 = t1288 < t1289;
-bool t1291 = t1290;
-if (t1291) {
-int32_t t1292 = v16054;
-int32_t t1293 = bf_text_octet(v14917, t1292, 485);
-bool t1294 = t1293 == ((int32_t)32LL);
-bool t1295 = t1294;
-if (!t1295) {
-int32_t t1296 = v16054;
-int32_t t1297 = bf_text_octet(v14917, t1296, 485);
-bool t1298 = t1297 == ((int32_t)9LL);
-t1295 = t1298; }
-t1291 = t1295; }
-if (!(t1291)) break;
-int32_t t1299 = v16054;
-int32_t t1300 = add_i32(t1299, ((int32_t)1LL), 486);
-v16054 = t1300;
+int32_t t1350 = v15348;
+int32_t t1351 = add_i32(t1350, ((int32_t)1LL), 520);
+v15348 = t1351;
+int32_t t1352 = v15068;
+bool t1353 = t1352 != ((int32_t)0LL);
+bool t1354 = t1353;
+if (t1354) {
+int32_t t1355 = v15348;
+int32_t t1356 = checked_index(t1355, v15052.len, 521);
+int32_t t1357 = ((int32_t *)v15052.data)[t1356];
+bool t1358 = t1357 == ((int32_t)10LL);
+t1354 = t1358; }
+if (t1354) {
+int32_t t1359 = v15348;
+int32_t t1360 = add_i32(t1359, ((int32_t)1LL), 522);
+v15348 = t1360;
+} else {
 }
-int32_t t1301 = v16054;
-int32_t t1302 = bf_text_length(v14917, 487);
-bool t1303 = t1301 == t1302;
-bool t1304 = t1303;
-if (!t1304) {
-int32_t t1305 = v16054;
-int32_t t1306 = bf_text_octet(v14917, t1305, 487);
-bool t1307 = t1306 == ((int32_t)10LL);
-t1304 = t1307; }
-bool t1308 = t1304;
-if (!t1308) {
-int32_t t1309 = v16054;
-int32_t t1310 = bf_text_octet(v14917, t1309, 487);
-bool t1311 = t1310 == ((int32_t)13LL);
-t1308 = t1311; }
-bool t1312 = t1308;
-if (!t1312) {
-int32_t t1313 = v16054;
-int32_t t1314 = bf_text_octet(v14917, t1313, 487);
-bool t1315 = t1314 == ((int32_t)47LL);
-t1312 = t1315; }
-if (t1312) {
+}
+int32_t t1361 = checked_index(((int32_t)0LL), v15079.len, 523);
+int32_t t1362 = v15348;
+((int32_t *)v15079.data)[t1361] = t1362;
+int32_t t1363 = v15348;
+int32_t t1364 = checked_index(t1363, v15052.len, 524);
+int32_t t1365 = ((int32_t *)v15052.data)[t1364];
+int32_t t1366 = v15128;
+bool t1367 = t1365 != t1366;
+if (t1367) {
+int32_t t1368 = v15128;
+int32_t t1369 = sub_i32(0, t1368, 525);
+return t1369;
+} else {
+}
+int32_t t1370 = v15348;
+int32_t t1371 = add_i32(t1370, ((int32_t)1LL), 526);
+v15348 = t1371;
+int32_t t1372 = v15068;
+bool t1373 = t1372 == ((int32_t)0LL);
+bool t1374 = t1373;
+if (t1374) {
+int32_t t1375 = v15348;
+int32_t t1376 = checked_index(t1375, v15052.len, 527);
+int32_t t1377 = ((int32_t *)v15052.data)[t1376];
+bool t1378 = t1377 == ((int32_t)8LL);
+t1374 = t1378; }
+if (t1374) {
+int32_t t1379 = v15348;
+int32_t t1380 = add_i32(t1379, ((int32_t)1LL), 528);
+v15348 = t1380;
+int32_t t1381 = checked_index(((int32_t)0LL), v15079.len, 529);
+int32_t t1382 = v15348;
+((int32_t *)v15079.data)[t1381] = t1382;
+int32_t t1383 = v15348;
+int32_t t1384 = checked_index(t1383, v15052.len, 530);
+int32_t t1385 = ((int32_t *)v15052.data)[t1384];
+bool t1386 = t1385 != ((int32_t)1LL);
+bool t1387 = t1386;
+if (t1387) {
+int32_t t1388 = v15348;
+int32_t t1389 = checked_index(t1388, v15052.len, 530);
+int32_t t1390 = ((int32_t *)v15052.data)[t1389];
+bool t1391 = t1390 != ((int32_t)2LL);
+t1387 = t1391; }
+if (t1387) {
+return ((int32_t)-1LL);
+} else {
+}
+int32_t t1392 = checked_index(((int32_t)1LL), v15079.len, 532);
+int32_t t1393 = v15348;
+((int32_t *)v15079.data)[t1392] = t1393;
+int32_t t1394 = v15348;
+int32_t t1395 = add_i32(t1394, ((int32_t)1LL), 533);
+v15348 = t1395;
+} else {
+}
+int32_t t1396 = checked_index(((int32_t)0LL), v15079.len, 534);
+int32_t t1397 = v15348;
+((int32_t *)v15079.data)[t1396] = t1397;
+int32_t t1398 = v15362;
+return t1398;
+}
+int32_t bfcore_api(Array v17277, Array v17287, Array v17302) {
+int32_t v17334 = ((int32_t)0LL);
+int32_t v17348 = ((int32_t)0LL);
+int32_t v17362 = ((int32_t)0LL);
+for (;;) {
+int32_t t1399 = v17334;
+int32_t t1400 = v17287.len;
+bool t1401 = t1399 < t1400;
+if (!(t1401)) break;
+int32_t t1402 = v17334;
+int32_t t1403 = checked_index(t1402, v17287.len, 544);
+int32_t t1404 = ((int32_t *)v17287.data)[t1403];
+int32_t v17416 = t1404;
+int32_t t1405 = v17334;
+int32_t t1406 = add_i32(t1405, ((int32_t)1LL), 545);
+int32_t t1407 = checked_index(t1406, v17287.len, 545);
+int32_t t1408 = ((int32_t *)v17287.data)[t1407];
+int32_t v17441 = t1408;
+int32_t t1409 = v17416;
+int32_t t1410 = bf_text_octet(v17277, t1409, 546);
+int32_t v17470 = t1410;
+int32_t t1411 = v17470;
+bool t1412 = t1411 == ((int32_t)123LL);
+if (t1412) {
+int32_t t1413 = v17362;
+int32_t t1414 = add_i32(t1413, ((int32_t)1LL), 548);
+v17362 = t1414;
+} else {
+int32_t t1415 = v17470;
+bool t1416 = t1415 == ((int32_t)125LL);
+if (t1416) {
+int32_t t1417 = v17362;
+int32_t t1418 = sub_i32(t1417, ((int32_t)1LL), 550);
+v17362 = t1418;
+} else {
+}
+}
+int32_t v17593 = ((int32_t)0LL);
+int32_t t1419 = v17362;
+bool t1420 = t1419 == ((int32_t)0LL);
+if (t1420) {
+int32_t t1421 = v17470;
+bool t1422 = t1421 == ((int32_t)102LL);
+bool t1423 = t1422;
+if (t1423) {
+int32_t t1424 = v17441;
+int32_t t1425 = v17416;
+int32_t t1426 = add_i32(t1425, ((int32_t)2LL), 553);
+bool t1427 = t1424 == t1426;
+t1423 = t1427; }
+bool t1428 = t1423;
+if (t1428) {
+int32_t t1429 = v17416;
+int32_t t1430 = add_i32(t1429, ((int32_t)1LL), 553);
+int32_t t1431 = bf_text_octet(v17277, t1430, 553);
+bool t1432 = t1431 == ((int32_t)110LL);
+t1428 = t1432; }
+if (t1428) {
+v17593 = ((int32_t)1LL);
+} else {
+int32_t t1433 = v17470;
+bool t1434 = t1433 == ((int32_t)115LL);
+bool t1435 = t1434;
+if (t1435) {
+int32_t t1436 = v17441;
+int32_t t1437 = v17416;
+int32_t t1438 = add_i32(t1437, ((int32_t)6LL), 555);
+bool t1439 = t1436 == t1438;
+t1435 = t1439; }
+bool t1440 = t1435;
+if (t1440) {
+int32_t t1441 = v17416;
+int32_t t1442 = add_i32(t1441, ((int32_t)1LL), 555);
+int32_t t1443 = bf_text_octet(v17277, t1442, 555);
+bool t1444 = t1443 == ((int32_t)116LL);
+t1440 = t1444; }
+bool t1445 = t1440;
+if (t1445) {
+int32_t t1446 = v17416;
+int32_t t1447 = add_i32(t1446, ((int32_t)2LL), 555);
+int32_t t1448 = bf_text_octet(v17277, t1447, 555);
+bool t1449 = t1448 == ((int32_t)114LL);
+t1445 = t1449; }
+bool t1450 = t1445;
+if (t1450) {
+int32_t t1451 = v17416;
+int32_t t1452 = add_i32(t1451, ((int32_t)3LL), 555);
+int32_t t1453 = bf_text_octet(v17277, t1452, 555);
+bool t1454 = t1453 == ((int32_t)117LL);
+t1450 = t1454; }
+bool t1455 = t1450;
+if (t1455) {
+int32_t t1456 = v17416;
+int32_t t1457 = add_i32(t1456, ((int32_t)4LL), 555);
+int32_t t1458 = bf_text_octet(v17277, t1457, 555);
+bool t1459 = t1458 == ((int32_t)99LL);
+t1455 = t1459; }
+bool t1460 = t1455;
+if (t1460) {
+int32_t t1461 = v17416;
+int32_t t1462 = add_i32(t1461, ((int32_t)5LL), 555);
+int32_t t1463 = bf_text_octet(v17277, t1462, 555);
+bool t1464 = t1463 == ((int32_t)116LL);
+t1460 = t1464; }
+if (t1460) {
+v17593 = ((int32_t)2LL);
+} else {
+int32_t t1465 = v17470;
+bool t1466 = t1465 == ((int32_t)101LL);
+bool t1467 = t1466;
+if (t1467) {
+int32_t t1468 = v17441;
+int32_t t1469 = v17416;
+int32_t t1470 = add_i32(t1469, ((int32_t)4LL), 557);
+bool t1471 = t1468 == t1470;
+t1467 = t1471; }
+bool t1472 = t1467;
+if (t1472) {
+int32_t t1473 = v17416;
+int32_t t1474 = add_i32(t1473, ((int32_t)1LL), 557);
+int32_t t1475 = bf_text_octet(v17277, t1474, 557);
+bool t1476 = t1475 == ((int32_t)110LL);
+t1472 = t1476; }
+bool t1477 = t1472;
+if (t1477) {
+int32_t t1478 = v17416;
+int32_t t1479 = add_i32(t1478, ((int32_t)2LL), 557);
+int32_t t1480 = bf_text_octet(v17277, t1479, 557);
+bool t1481 = t1480 == ((int32_t)117LL);
+t1477 = t1481; }
+bool t1482 = t1477;
+if (t1482) {
+int32_t t1483 = v17416;
+int32_t t1484 = add_i32(t1483, ((int32_t)3LL), 557);
+int32_t t1485 = bf_text_octet(v17277, t1484, 557);
+bool t1486 = t1485 == ((int32_t)109LL);
+t1482 = t1486; }
+if (t1482) {
+v17593 = ((int32_t)3LL);
+} else {
+}
+}
+}
+} else {
+}
+int32_t t1487 = v17593;
+bool t1488 = t1487 != ((int32_t)0LL);
+if (t1488) {
+int32_t t1489 = v17441;
+int32_t v18120 = t1489;
+int32_t t1490 = v17334;
+int32_t t1491 = add_i32(t1490, ((int32_t)2LL), 561);
+int32_t v18144 = t1491;
+for (;;) {
+int32_t t1492 = v18144;
+int32_t t1493 = v17287.len;
+bool t1494 = t1492 < t1493;
+if (!(t1494)) break;
+int32_t t1495 = v18144;
+int32_t t1496 = checked_index(t1495, v17287.len, 563);
+int32_t t1497 = ((int32_t *)v17287.data)[t1496];
+int32_t v18213 = t1497;
+int32_t t1498 = v18144;
+int32_t t1499 = add_i32(t1498, ((int32_t)1LL), 564);
+int32_t t1500 = checked_index(t1499, v17287.len, 564);
+int32_t t1501 = ((int32_t *)v17287.data)[t1500];
+int32_t v18247 = t1501;
+int32_t t1502 = v18213;
+int32_t t1503 = bf_text_octet(v17277, t1502, 565);
+bool t1504 = t1503 == ((int32_t)123LL);
+if (t1504) {
+break;
+} else {
+}
+int32_t t1505 = v18213;
+int32_t t1506 = bf_text_octet(v17277, t1505, 567);
+bool t1507 = t1506 == ((int32_t)58LL);
+bool t1508 = t1507;
+if (t1508) {
+int32_t t1509 = v18247;
+int32_t t1510 = v18213;
+int32_t t1511 = add_i32(t1510, ((int32_t)1LL), 567);
+bool t1512 = t1509 == t1511;
+t1508 = t1512; }
+if (t1508) {
+int32_t t1513 = v18247;
+int32_t v18414 = t1513;
+for (;;) {
+int32_t t1514 = v18414;
+int32_t t1515 = bf_text_length(v17277, 569);
+bool t1516 = t1514 < t1515;
+bool t1517 = t1516;
+if (t1517) {
+int32_t t1518 = v18414;
+int32_t t1519 = bf_text_octet(v17277, t1518, 569);
+bool t1520 = t1519 == ((int32_t)32LL);
+bool t1521 = t1520;
+if (!t1521) {
+int32_t t1522 = v18414;
+int32_t t1523 = bf_text_octet(v17277, t1522, 569);
+bool t1524 = t1523 == ((int32_t)9LL);
+t1521 = t1524; }
+t1517 = t1521; }
+if (!(t1517)) break;
+int32_t t1525 = v18414;
+int32_t t1526 = add_i32(t1525, ((int32_t)1LL), 570);
+v18414 = t1526;
+}
+int32_t t1527 = v18414;
+int32_t t1528 = bf_text_length(v17277, 571);
+bool t1529 = t1527 == t1528;
+bool t1530 = t1529;
+if (!t1530) {
+int32_t t1531 = v18414;
+int32_t t1532 = bf_text_octet(v17277, t1531, 571);
+bool t1533 = t1532 == ((int32_t)10LL);
+t1530 = t1533; }
+bool t1534 = t1530;
+if (!t1534) {
+int32_t t1535 = v18414;
+int32_t t1536 = bf_text_octet(v17277, t1535, 571);
+bool t1537 = t1536 == ((int32_t)13LL);
+t1534 = t1537; }
+bool t1538 = t1534;
+if (!t1538) {
+int32_t t1539 = v18414;
+int32_t t1540 = bf_text_octet(v17277, t1539, 571);
+bool t1541 = t1540 == ((int32_t)47LL);
+t1538 = t1541; }
+if (t1538) {
 break;
 } else {
 }
 } else {
 }
-int32_t t1316 = v15887;
-v15760 = t1316;
-int32_t t1317 = v15784;
-int32_t t1318 = add_i32(t1317, ((int32_t)2LL), 490);
-v15784 = t1318;
+int32_t t1542 = v18247;
+v18120 = t1542;
+int32_t t1543 = v18144;
+int32_t t1544 = add_i32(t1543, ((int32_t)2LL), 574);
+v18144 = t1544;
 }
-int32_t t1319 = v14988;
-int32_t t1320 = checked_index(t1319, v14942.len, 491);
-int32_t t1321 = v15233;
-((int32_t *)v14942.data)[t1320] = t1321;
-int32_t t1322 = v14988;
-int32_t t1323 = add_i32(t1322, ((int32_t)1LL), 492);
-int32_t t1324 = checked_index(t1323, v14942.len, 492);
-int32_t t1325 = v15056;
-((int32_t *)v14942.data)[t1324] = t1325;
-int32_t t1326 = v14988;
-int32_t t1327 = add_i32(t1326, ((int32_t)2LL), 493);
-int32_t t1328 = checked_index(t1327, v14942.len, 493);
-int32_t t1329 = v15760;
-((int32_t *)v14942.data)[t1328] = t1329;
-int32_t t1330 = v14988;
-int32_t t1331 = add_i32(t1330, ((int32_t)3LL), 494);
-v14988 = t1331;
+int32_t t1545 = v17348;
+int32_t t1546 = checked_index(t1545, v17302.len, 575);
+int32_t t1547 = v17593;
+((int32_t *)v17302.data)[t1546] = t1547;
+int32_t t1548 = v17348;
+int32_t t1549 = add_i32(t1548, ((int32_t)1LL), 576);
+int32_t t1550 = checked_index(t1549, v17302.len, 576);
+int32_t t1551 = v17416;
+((int32_t *)v17302.data)[t1550] = t1551;
+int32_t t1552 = v17348;
+int32_t t1553 = add_i32(t1552, ((int32_t)2LL), 577);
+int32_t t1554 = checked_index(t1553, v17302.len, 577);
+int32_t t1555 = v18120;
+((int32_t *)v17302.data)[t1554] = t1555;
+int32_t t1556 = v17348;
+int32_t t1557 = add_i32(t1556, ((int32_t)3LL), 578);
+v17348 = t1557;
 } else {
 }
-int32_t t1332 = v14974;
-int32_t t1333 = add_i32(t1332, ((int32_t)2LL), 495);
-v14974 = t1333;
+int32_t t1558 = v17334;
+int32_t t1559 = add_i32(t1558, ((int32_t)2LL), 579);
+v17334 = t1559;
 }
-int32_t t1334 = v14988;
-return t1334;
+int32_t t1560 = v17348;
+return t1560;
 }

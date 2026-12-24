@@ -104,7 +104,7 @@ fn layout(s: &String, tests: i32): i32 {
 // Keep internal helpers private. These symbols are the slice-based
 // interface used by the compiler and version manager.
 fn exported(name: &String): bool {
-    ret same(name, "scan") || same(name, "token_info") || same(name, "layout") || same(name, "assemble") || same(name, "postfix") || same(name, "api") || same(name, "linear") || same(name, "ownership") || same(name, "loan") || same(name, "binary_rule") || same(name, "plan") || same(name, "status");
+    ret same(name, "scan") || same(name, "token_info") || same(name, "layout") || same(name, "assemble") || same(name, "declaration") || same(name, "postfix") || same(name, "api") || same(name, "linear") || same(name, "ownership") || same(name, "loan") || same(name, "binary_rule") || same(name, "plan") || same(name, "status");
 }
 fn signature(s: &String, start: i32, library: i32): i32 {
     val a = skip(s, start);

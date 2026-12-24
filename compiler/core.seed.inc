@@ -585,6 +585,108 @@ v_k+=2;
 }
 return v_k;
 }
+int32_t bfcore_declaration(Array v_tokens,int32_t v_mode,Array v_rows){
+__auto_type v_open=4;
+__auto_type v_close=5;
+if(v_mode!=0){
+v_open=6;
+v_close=7;
+}
+seed_at(v_rows,0)=0;
+seed_at(v_rows,1)=-1;
+if(seed_at(v_tokens,0)!=1&&seed_at(v_tokens,0)!=2){
+return -1;
+}
+seed_at(v_rows,0)=1;
+if(seed_at(v_tokens,1)!=v_open){
+return -v_open;
+}
+__auto_type v_i=2;
+__auto_type v_n=2;
+while(seed_at(v_tokens,v_i)!=v_close){
+seed_at(v_rows,0)=v_i;
+if(seed_at(v_tokens,v_i)!=1&&seed_at(v_tokens,v_i)!=2){
+return -1;
+}
+seed_at(v_rows,v_n)=v_i;
+v_i+=1;
+seed_at(v_rows,v_n+1)=-1;
+seed_at(v_rows,v_n+2)=-1;
+if(v_mode!=2||seed_at(v_tokens,v_i)==4){
+seed_at(v_rows,0)=v_i;
+if(v_mode!=2&&seed_at(v_tokens,v_i)!=8){
+return -8;
+}
+v_i+=1;
+seed_at(v_rows,v_n+1)=v_i;
+if(v_mode==0&&seed_at(v_tokens,v_i)==11){
+v_i+=1;
+if(seed_at(v_tokens,v_i)==3){
+v_i+=1;
+}
+}
+seed_at(v_rows,0)=v_i;
+if(seed_at(v_tokens,v_i)!=1&&seed_at(v_tokens,v_i)!=2){
+return -1;
+}
+__auto_type v_vec=seed_at(v_tokens,v_i)==2;
+v_i+=1;
+if(v_mode==0&&v_vec&&seed_at(v_tokens,v_i)==14){
+v_i+=1;
+seed_at(v_rows,0)=v_i;
+if(seed_at(v_tokens,v_i)!=1&&seed_at(v_tokens,v_i)!=2){
+return -1;
+}
+v_i+=1;
+seed_at(v_rows,0)=v_i;
+if(seed_at(v_tokens,v_i)!=15){
+return -15;
+}
+v_i+=1;
+}
+if(v_mode==0&&seed_at(v_tokens,v_i)==12){
+v_i+=1;
+seed_at(v_rows,0)=v_i;
+if(seed_at(v_tokens,v_i)!=13){
+return -13;
+}
+v_i+=1;
+}
+seed_at(v_rows,v_n+2)=v_i;
+if(v_mode==2){
+seed_at(v_rows,0)=v_i;
+if(seed_at(v_tokens,v_i)!=5){
+return -5;
+}
+v_i+=1;
+}
+}
+v_n+=3;
+if(seed_at(v_tokens,v_i)!=9&&!(v_mode!=0&&seed_at(v_tokens,v_i)==10)){
+break;
+}
+v_i+=1;
+if(v_mode!=0&&seed_at(v_tokens,v_i)==10){
+v_i+=1;
+}
+}
+seed_at(v_rows,0)=v_i;
+if(seed_at(v_tokens,v_i)!=v_close){
+return -v_close;
+}
+v_i+=1;
+if(v_mode==0&&seed_at(v_tokens,v_i)==8){
+v_i+=1;
+seed_at(v_rows,0)=v_i;
+if(seed_at(v_tokens,v_i)!=1&&seed_at(v_tokens,v_i)!=2){
+return -1;
+}
+seed_at(v_rows,1)=v_i;
+v_i+=1;
+}
+seed_at(v_rows,0)=v_i;
+return v_n;
+}
 int32_t bfcore_api(Array v_s,Array v_spans,Array v_rows){
 __auto_type v_i=0;
 __auto_type v_n=0;
