@@ -1,0 +1,15 @@
+fn distance2(x: f64, y: f64, u: f64, v: f64): f64:
+    ret (x - u) * (x - u) + (y - v) * (y - v)
+
+fn lerp(a: f64, b: f64, t: f64): f64:
+    ret a + (b - a) * t
+
+fn cross(ax: f64, ay: f64, bx: f64, by: f64): f64:
+    ret ax * by - ay * bx
+
+fn orientation(ax: f64, ay: f64, bx: f64, by: f64, cx: f64, cy: f64): f64:
+    ret geometry::cross(bx - ax, by - ay, cx - ax, cy - ay)
+
+fn circle_contains(cx: f64, cy: f64, radius: f64, x: f64, y: f64): bool:
+    assert(radius >= 0.0)
+    ret geometry::distance2(cx, cy, x, y) <= radius * radius

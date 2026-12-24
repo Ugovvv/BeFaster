@@ -1,0 +1,294 @@
+// Stage compiler for the explicit-brace bootstrap dialect.
+// Only compile trusted sources. Its target is GNU C with seed.h.
+fn letter(c: i32): bool {
+    ret c == 95 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+}
+fn digit(c: i32): bool {
+    ret c >= 48 && c <= 57;
+}
+fn skip(s: &String, pos: i32): i32 {
+    mut i = pos;
+    val n = @::bytes(s);
+    while (i < n) {
+        val c = @::byte(s, i);
+        if (c == 47 && i + 1 < n && @::byte(s, i + 1) == 47) {
+            while (i < n && @::byte(s, i) != 10) { i += 1; }
+        } else {
+            if (c > 32) { ret i; }
+            i += 1;
+        }
+    }
+    ret i;
+}
+fn endword(s: &String, pos: i32): i32 {
+    mut i = pos;
+    while (i < @::bytes(s) && (letter(@::byte(s, i)) || digit(@::byte(s, i)))) { i += 1; }
+    assert(i > pos);
+    ret i;
+}
+fn same(s: &String, word: str): bool {
+    ret @::bytes(s) == @::bytes(word) && @::starts_with(s, word);
+}
+// Normalize the trusted, single-line library dialect. Harnesses after
+// fn main() are compiled separately by the full compiler.
+fn layout(s: &String, tests: i32): i32 {
+    mut addreturn = false;
+    mut i = 0;
+    mut indent = 0;
+    val n = @::bytes(s);
+    while (i < n) {
+        val first = i;
+        while (i < n && @::byte(s, i) == 32) { i += 1; }
+        val begin = i;
+        while (i < n && @::byte(s, i) != 10) { i += 1; }
+        mut end = i;
+        i += 1;
+        while (end > begin && @::byte(s, end - 1) <= 32) { end -= 1; }
+        if (end == begin || @::byte(s, begin) == 47) { cont; }
+        val width = begin - first;
+        while (indent > width) { @::write("}\n"); indent -= 4; }
+        assert(indent == width);
+        val line: String = @::substring(s, begin, end);
+        if (@::starts_with(line, "fn main(")) {
+            if (tests == 0) { brk; }
+            if (same(&line, "fn main():")) {
+                @::write("fn main(): i32 {\n");
+                indent += 4;
+                addreturn = true;
+                cont;
+            }
+        }
+        if (@::byte(s, end - 1) != 58) {
+            @::write(line); @::write(";\n"); cont;
+        }
+        indent += 4;
+        end -= 1;
+        if (@::starts_with(line, "fn ")) {
+            val head: String = @::substring(s, begin, end);
+            @::write(head);
+        } else {
+            if (same(&line, "else:")) { @::write("else"); }
+            else {
+                if (same(&line, "loop:")) { @::write("while (true)"); }
+                else {
+                    if (@::starts_with(line, "for ")) {
+                        val stop = endword(s, begin + 4);
+                        val id: String = @::substring(s, begin + 4, stop);
+                        val sep: String = @::substring(s, stop, stop + 7);
+                        assert(same(&sep, " in 0.."));
+                        mut at = stop + 7;
+                        @::write("mut "); @::write(id); @::write(" = -1; while (");
+                        @::write(id); @::write(" + 1 <");
+                        if (@::byte(s, at) == 61) { @::write("="); at += 1; }
+                        val limit: String = @::substring(s, at, end);
+                        @::write(limit); @::write(") { "); @::write(id); @::write(" += 1;\n");
+                        cont;
+                    }
+                    val split = endword(s, begin);
+                    val op: String = @::substring(s, begin, split);
+                    val cond: String = @::substring(s, split, end);
+                    if (same(&op, "elif")) { @::write("else if"); }
+                    else { assert(same(&op, "if") || same(&op, "while")); @::write(op); }
+                    @::write("("); @::write(cond); @::write(")");
+                }
+            }
+        }
+        @::write(" {\n");
+    }
+    while (indent > 0) {
+        if (indent == 4 && addreturn) { @::write("ret 0;\n"); }
+        @::write("}\n"); indent -= 4;
+    }
+    ret 0;
+}
+// Keep internal helpers private. These symbols are the slice-based
+// interface used by the compiler and version manager.
+fn exported(name: &String): bool {
+    ret same(name, "scan") || same(name, "token_info") || same(name, "layout") || same(name, "assemble") || same(name, "postfix") || same(name, "api") || same(name, "linear") || same(name, "ownership") || same(name, "loan") || same(name, "binary_rule") || same(name, "plan") || same(name, "status");
+}
+fn signature(s: &String, start: i32, library: i32): i32 {
+    val a = skip(s, start);
+    val z = endword(s, a);
+    val name: String = @::substring(s, a, z);
+    if (library != 0 && same(&name, "main")) { ret -1; }
+    mut i = skip(s, z);
+    assert(@::byte(s, i) == 40);
+    val begin = i + 1;
+    while (@::byte(s, i) != 41) { i += 1; }
+    val colon = skip(s, i + 1);
+    assert(@::byte(s, colon) == 58);
+    val result = skip(s, colon + 1);
+    val finish = endword(s, result);
+    val kind: String = @::substring(s, result, finish);
+    val public = library == 1 && exported(&name);
+    if (!public) { @::write("static "); }
+    if (same(&kind, "bool")) { @::write("bool "); }
+    else {
+        if (same(&kind, "i64")) { @::write("int64_t "); }
+        else { assert(same(&kind, "i32")); @::write("int32_t "); }
+    }
+    if (public || library == 2) { @::write("bfcore_"); }
+    else { @::write("v_"); }
+    @::write(name); @::write("(");
+    i = skip(s, begin);
+    while (@::byte(s, i) != 41) {
+        val e = endword(s, i);
+        val arg: String = @::substring(s, i, e);
+        val sep = skip(s, e);
+        assert(@::byte(s, sep) == 58);
+        mut t = skip(s, sep + 1);
+        if (@::byte(s, t) == 38) { t += 1; }
+        if (@::byte(s, t) == 109) { t = skip(s, endword(s, t)); }
+        mut b = endword(s, t);
+        val ty: String = @::substring(s, t, b);
+        if (same(&ty, "Bytes")) { @::write("Array "); }
+        else { if (@::byte(s, b) == 91) {
+            assert(same(&ty, "i32") && @::byte(s, b + 1) == 93);
+            b += 2;
+            @::write("Array ");
+        } else { if (same(&ty, "i32")) { @::write("int32_t "); }
+        else {
+            if (same(&ty, "i64")) { @::write("int64_t "); }
+            else { assert(same(&ty, "String") || same(&ty, "str")); @::write("const char *"); }
+        }
+        }
+        }
+        @::write("v_"); @::write(arg);
+        i = skip(s, b);
+        if (@::byte(s, i) == 44) { @::write(","); i = skip(s, i + 1); }
+    }
+    @::write(")");
+    ret finish;
+}
+// Constant i32 array literals used by the core and bfup test programs.
+fn array_literal(s: &String, begin: i32): i32 {
+    mut i = skip(s, begin);
+    val first = i;
+    mut repeat = -1;
+    while (@::byte(s, i) != 93) {
+        val c = @::byte(s, i);
+        if (c == 59) {
+            assert(repeat < 0 && i == first + 1 && @::byte(s, first) == 48);
+            repeat = i + 1;
+        } else {
+            assert(digit(c) || c == 32 || (repeat < 0 && (c == 44 || c == 45)));
+        }
+        i += 1;
+    }
+    if (repeat < 0) {
+        val items: String = @::substring(s, first, i);
+        @::write("seed_values("); @::write(items);
+    } else {
+        val length: String = @::substring(s, repeat, i);
+        @::write("seed_zeros("); @::write(length);
+    }
+    @::write(")");
+    ret i + 1;
+}
+fn emit(s: &String, library: i32): i32 {
+    mut i = 0;
+    val n = @::bytes(s);
+    mut depth = 0;
+    if (library == 0) { @::write("#include \"seed.h\"\n"); }
+    while (i < n) {
+        i = skip(s, i);
+        if (i == n) { brk; }
+        val c = @::byte(s, i);
+        if (letter(c)) {
+            val e = endword(s, i);
+            val word: String = @::substring(s, i, e);
+            i = e;
+            if (same(&word, "fn")) {
+                assert(depth == 0);
+                i = signature(s, i, library);
+                if (i < 0) { brk; }
+                cont;
+            }
+            if (same(&word, "val") || same(&word, "mut") || same(&word, "const")) {
+                val a = skip(s, i);
+                val end = endword(s, a);
+                val id: String = @::substring(s, a, end);
+                i = skip(s, end);
+                if (@::byte(s, i) == 58) {
+                    val t = skip(s, i + 1);
+                    i = endword(s, t);
+                    val ty: String = @::substring(s, t, i);
+                    assert(same(&ty, "String"));
+                    @::write("OWNER ");
+                } else { @::write("__auto_type "); }
+                @::write("v_"); @::write(id); cont;
+            }
+            if (same(&word, "else")) { @::write("else "); cont; }
+            if (same(&word, "ret")) { @::write("return "); cont; }
+            if (same(&word, "brk")) { @::write("break"); cont; }
+            if (same(&word, "cont")) { @::write("continue"); cont; }
+            if (same(&word, "assert")) { @::write("seed_assert"); cont; }
+            val next = skip(s, i);
+            if (library != 0 && next < n && @::byte(s, next) == 40 && ((library == 1 && exported(&word)) || (library == 2 && (same(&word, "threshold") || same(&word, "growth"))))) {
+                @::write("bfcore_"); @::write(word); cont;
+            }
+            if (next < n && @::byte(s, next) == 91) {
+                @::write("seed_at(v_"); @::write(word); @::write(","); i = next + 1; cont;
+            }
+            if (next + 2 < n && @::byte(s, next) == 61 && @::byte(s, next + 1) == 61) {
+                val quote = skip(s, next + 2);
+                if (quote < n && @::byte(s, quote) == 34) {
+                    i = quote + 1;
+                    while (@::byte(s, i) != 34) { i += 1; }
+                    i += 1;
+                    val lit: String = @::substring(s, quote, i);
+                    @::write("(!strcmp(v_"); @::write(word); @::write(","); @::write(lit); @::write("))");
+                    cont;
+                }
+            }
+            if (!(same(&word, "if") || same(&word, "while") || same(&word, "else") || same(&word, "true") || same(&word, "false"))) { @::write("v_"); }
+            @::write(word); cont;
+        }
+        if (c == 91) { i = array_literal(s, i + 1); cont; }
+        if (c == 93) { @::write(")"); i += 1; cont; }
+        if (c == 64) {
+            assert(@::byte(s, i + 1) == 58 && @::byte(s, i + 2) == 58);
+            val a = i + 3;
+            i = endword(s, a);
+            val builtin: String = @::substring(s, a, i);
+            @::write("seed_"); @::write(builtin); cont;
+        }
+        if (c == 38) {
+            i += 1;
+            if (@::byte(s, i) == 38) { @::write("&&"); i += 1; }
+            else {
+                if (i + 3 < n && @::byte(s, i) == 109 && @::byte(s, i + 1) == 117 && @::byte(s, i + 2) == 116 && @::byte(s, i + 3) == 32) { i += 4; }
+            }
+            cont;
+        }
+        val start = i;
+        i += 1;
+        if (c == 34) {
+            while (@::byte(s, i) != 34) {
+                if (@::byte(s, i) == 92) { i += 1; }
+                i += 1;
+            }
+            i += 1;
+        } else {
+            if (c == 123) { depth += 1; }
+            if (c == 125) { depth -= 1; assert(depth >= 0); }
+            assert(digit(c) || c == 33 || c == 124 || c == 123 || c == 125 || (c >= 40 && c <= 47) || (c >= 59 && c <= 62) || c == 37);
+        }
+        val piece: String = @::substring(s, start, i);
+        @::write(piece);
+        if (c == 59 || c == 123 || c == 125) { @::write("\n"); }
+    }
+    assert(depth == 0);
+    ret 0;
+}
+fn main(): i32 {
+    val path: String = @::argument(0, "compiler/seed.bfster");
+    val source: String = @::read_file(path);
+    val mode: String = @::argument(1, "emit");
+    if (same(&mode, "layout")) { ret layout(&source, 0); }
+    if (same(&mode, "program")) { ret layout(&source, 1); }
+    if (same(&mode, "library")) { ret emit(&source, 1); }
+    if (same(&mode, "policy")) { ret emit(&source, 2); }
+    assert(same(&mode, "emit"));
+    ret emit(&source, 0);
+}

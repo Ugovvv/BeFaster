@@ -1,0 +1,468 @@
+#[cfg(test)]
+use crate::analyze;
+use crate::{analyze_at, hir::Program, lexer::Token};
+use serde_json::{Value as V, json};
+use std::{
+    collections::HashMap,
+    io::{self, BufRead, Write},
+};
+
+fn local_file(uri: &str) -> Option<std::path::PathBuf> {
+    let path = uri.strip_prefix("file://")?;
+    if !path.starts_with('/') || path.starts_with("//") {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    let mut it = path.bytes();
+    while let Some(b) = it.next() {
+        if b == b'%' {
+            let hi = (it.next()? as char).to_digit(16)?;
+            let lo = (it.next()? as char).to_digit(16)?;
+            bytes.push((16 * hi + lo) as u8)
+        } else {
+            bytes.push(b)
+        }
+    }
+    let path = String::from_utf8(bytes).ok()?;
+    #[cfg(windows)]
+    let path = path.strip_prefix('/')?;
+    Some(path.into())
+}
+fn file_uri(path: &std::path::Path) -> String {
+    let mut result = "file://".to_owned();
+    #[cfg(windows)]
+    result.push('/');
+    for b in path.to_string_lossy().replace('\\', "/").bytes() {
+        if b.is_ascii_alphanumeric() || b":/._~-".contains(&b) {
+            result.push(b as char)
+        } else {
+            result.push_str(&format!("%{b:02X}"))
+        }
+    }
+    result
+}
+fn analyze_doc(src: &str, uri: &str) -> crate::Result<Program> {
+    analyze_at(
+        src,
+        local_file(uri).as_deref().and_then(std::path::Path::parent),
+    )
+}
+
+fn position(src: &str, pos: usize) -> V {
+    let prefix = &src[..pos];
+    json!({"line":prefix.bytes().filter(|b|*b==b'\n').count(),
+        "character":prefix.rsplit('\n').next().unwrap().encode_utf16().count()})
+}
+fn range(src: &str, start: usize, len: usize) -> V {
+    let end = (start + len).min(src.len());
+    json!({"start":position(src,start),"end":position(src,src.ceil_char_boundary(end))})
+}
+fn span(src: &str, t: &Token) -> V {
+    range(src, t.pos, t.text.len())
+}
+fn send(out: &mut impl Write, value: V) -> io::Result<()> {
+    let bytes = serde_json::to_vec(&value)?;
+    write!(out, "Content-Length: {}\r\n\r\n", bytes.len())?;
+    out.write_all(&bytes)?;
+    out.flush()
+}
+
+struct Document {
+    src: String,
+    program: Option<Program>,
+}
+// A rename is valid only if the same declaration owns every original use,
+// even when the new text still type checks after capturing a shadowed name.
+fn bindings(program: &Program) -> impl Iterator<Item = Option<usize>> + '_ {
+    program.symbols.iter().map(|sym| {
+        program
+            .symbols
+            .binary_search_by_key(&sym.def, |s| s.token.pos)
+            .ok()
+    })
+}
+fn rename(program: &Program, src: &str, uri: &str, def: usize, name: &str) -> V {
+    if !Token::new(0, name).name() || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+    {
+        return V::Null;
+    }
+    let mut edits = vec![];
+    let mut candidate = src.to_owned();
+    for sym in program.symbols.iter().rev().filter(|s| s.def == def) {
+        let t = &sym.token;
+        if src.get(t.pos..t.pos + t.text.len()) != Some(t.text.as_str()) {
+            return V::Null;
+        }
+        candidate.replace_range(t.pos..t.pos + t.text.len(), name);
+        edits.push(json!({"range":span(src,t),"newText":name}));
+    }
+    let Ok(new) = analyze_doc(&candidate, uri) else {
+        return V::Null;
+    };
+    if !bindings(program).eq(bindings(&new)) {
+        return V::Null;
+    }
+    json!({"changes":{(uri):edits}})
+}
+
+fn offset(src: &str, p: &V) -> Option<usize> {
+    let line = p["line"].as_u64()? as usize;
+    let col = p["character"].as_u64()? as usize;
+    let start = if line == 0 {
+        0
+    } else {
+        src.match_indices('\n').nth(line - 1)?.0 + 1
+    };
+    let mut units = 0;
+    let row = src[start..].split('\n').next()?;
+    for (i, c) in row.char_indices() {
+        if units == col {
+            return Some(start + i);
+        }
+        units += c.len_utf16()
+    }
+    (units == col).then_some(start + row.len())
+}
+impl Document {
+    fn query(&self, method: &str, p: &V) -> V {
+        let src = &self.src;
+        if method == "textDocument/formatting" {
+            return match crate::format(src) {
+                Ok(text) if text != *src => {
+                    json!([{"range":range(src,0,src.len()),"newText":text}])
+                }
+                _ => json!([]),
+            };
+        }
+        if method == "textDocument/completion" {
+            let mut names = vec![
+                "use",
+                "std::graph",
+                "match",
+                "try",
+                "Bytes",
+                "Result",
+                "Option",
+                "@::as_bytes",
+                "@::octet",
+                "@::length",
+                "@::try_clone",
+                "@::try_read_file",
+                "@::try_write_file",
+                "@::try_append_file",
+                "@::cancel",
+                "@::receive",
+                "@::try_pool",
+                "@::spawn",
+                "@::channel",
+                "std::geometry",
+                "std::matrix",
+                "std::text",
+                "std::signal",
+                "std::sequence",
+                "std::math",
+                "@::scaled_add",
+                "@::substring",
+                "@::argument",
+                "@::read_file",
+                "@::write_file",
+                "@::append_file",
+                "@::words",
+                "@::parallel_sum",
+                "@::parallel_any",
+                "@::parallel_all",
+                "@::bytes",
+                "@::chars",
+                "@::byte",
+                "@::contains",
+                "@::starts_with",
+                "@::ends_with",
+                "@::concat",
+                "std::stats",
+                "std::array",
+                "std::search",
+                "@::write",
+                "<<> else",
+                "<<> elif",
+                "fn",
+                "struct",
+                "enum",
+                "val",
+                "mut",
+                "const",
+                "if",
+                "elif",
+                "else",
+                "for",
+                "in",
+                "while",
+                "loop",
+                "ret",
+                "cont",
+                "brk",
+                "true",
+                "false",
+                "i32",
+                "i64",
+                "f64",
+                "str",
+                "String",
+                "clone",
+                "move",
+                "bool",
+                "assert",
+                "@::out",
+                "@::arg",
+                "@::count",
+                "Vec",
+                "Gc",
+                "Weak",
+                "@::gc",
+                "@::adopt",
+                "@::copy_text",
+                "@::take_text",
+                "@::has_text",
+                "@::link",
+                "@::unlink",
+                "@::clear_links",
+                "@::edges",
+                "@::edge",
+                "@::live",
+                "@::collections",
+                "@::gc_bytes",
+                "@::collect",
+                "@::reclaimed",
+                "@::weak",
+                "@::upgrade",
+                "@::alive",
+                "@::value",
+                "@::set",
+                "@::capacity",
+                "@::reserve",
+                "@::resize",
+                "@::push",
+                "@::pop",
+                "@::insert",
+                "@::remove",
+                "@::reverse",
+                "@::truncate",
+                "@::clear",
+                "@::parallel_count",
+            ];
+            if let Some(program) = &self.program {
+                names.extend(program.functions.iter().map(|f| f.name.text.as_str()))
+            }
+            return V::Array(names.into_iter().map(|n| json!({"label":n})).collect());
+        }
+        let Some(program) = &self.program else {
+            return V::Null;
+        };
+        let Some(pos) = offset(src, &p["position"]) else {
+            return V::Null;
+        };
+        let uri = &p["textDocument"]["uri"];
+        let end = program.symbols.partition_point(|s| s.token.pos <= pos);
+        let Some(sym) = program.symbols[..end].last() else {
+            return V::Null;
+        };
+        if pos > sym.token.pos + sym.token.text.len() {
+            return V::Null;
+        }
+        if matches!(method, "textDocument/rename" | "textDocument/prepareRename") {
+            if sym.def >= src.len()
+                || program
+                    .functions
+                    .iter()
+                    .any(|f| f.name.pos == sym.def && f.name.text == "main")
+            {
+                return V::Null;
+            }
+            if method == "textDocument/prepareRename" {
+                return span(src, &sym.token);
+            }
+            return rename(
+                program,
+                src,
+                uri.as_str().unwrap_or(""),
+                sym.def,
+                p["newName"].as_str().unwrap_or(""),
+            );
+        }
+        let locations = |defs: bool, refs: bool| {
+            V::Array(
+                program
+                    .symbols
+                    .iter()
+                    .filter(|s| s.def == sym.def && if s.def == s.token.pos { defs } else { refs })
+                    .map(|s| json!({"uri":uri,"range":span(src,&s.token)}))
+                    .collect(),
+            )
+        };
+        match method {
+            "textDocument/hover" => {
+                json!({"contents":{"kind":"plaintext","value":sym.label},"range":span(src,&sym.token)})
+            }
+            "textDocument/definition" => {
+                if let Some(def) = program.external.get(&sym.def) {
+                    json!([{"uri":file_uri(&def.path),"range":{"start":{"line":def.line,"character":def.column},"end":{"line":def.line,"character":def.column+def.len}}}])
+                } else {
+                    locations(true, false)
+                }
+            }
+            "textDocument/references" => {
+                locations(p["context"]["includeDeclaration"] == true, true)
+            }
+            _ => V::Null,
+        }
+    }
+}
+
+pub fn serve() -> io::Result<()> {
+    let mut input = io::stdin().lock();
+    let mut out = io::stdout().lock();
+    let mut docs = HashMap::new();
+    let mut shutdown = false;
+    loop {
+        let mut len = None;
+        loop {
+            let mut line = String::new();
+            if input.read_line(&mut line)? == 0 {
+                return Ok(());
+            }
+            if line.trim().is_empty() {
+                break;
+            }
+            if let Some((key, v)) = line.split_once(':')
+                && key.eq_ignore_ascii_case("content-length")
+            {
+                len = v.trim().parse::<usize>().ok();
+            }
+        }
+        let mut data = vec![
+            0;
+            len.filter(|n| *n <= 32 * 1024 * 1024)
+                .ok_or(io::ErrorKind::InvalidData)?
+        ];
+        std::io::Read::read_exact(&mut input, &mut data)?;
+        let msg: V = serde_json::from_slice(&data)?;
+        let method = msg["method"].as_str().unwrap_or("");
+        let p = &msg["params"];
+        let doc = &p["textDocument"];
+        let uri = doc["uri"].as_str().unwrap_or("");
+        let id = &msg["id"];
+        let result = match method {
+            "initialize" => {
+                json!({"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,
+                "renameProvider":{"prepareProvider":true},"referencesProvider":true,"documentFormattingProvider":true,"completionProvider":{}}})
+            }
+            "shutdown" => {
+                shutdown = true;
+                V::Null
+            }
+            "exit" => return Ok(()),
+            _ if shutdown => V::Null,
+            "textDocument/didOpen" | "textDocument/didChange" | "textDocument/didClose" => {
+                let mut diagnostics = vec![];
+                if method.ends_with("Close") {
+                    docs.remove(uri);
+                } else {
+                    let src = doc["text"]
+                        .as_str()
+                        .or_else(|| p["contentChanges"][0]["text"].as_str())
+                        .unwrap_or("")
+                        .to_owned();
+                    let program = match analyze_doc(&src, uri) {
+                        Ok(program) => Some(program),
+                        Err(e) => {
+                            diagnostics.push(json!({"range":range(&src,e.pos,e.len),"message":e.msg,"severity":1,"source":"bfster"}));
+                            None
+                        }
+                    };
+                    docs.insert(uri.to_owned(), Document { src, program });
+                }
+                send(
+                    &mut out,
+                    json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
+                    "params":{"uri":uri,"diagnostics":diagnostics,"version":doc["version"]}}),
+                )?;
+                continue;
+            }
+            "textDocument/hover"
+            | "textDocument/rename"
+            | "textDocument/prepareRename"
+            | "textDocument/references"
+            | "textDocument/definition"
+            | "textDocument/completion"
+            | "textDocument/formatting" => {
+                docs.get(uri).map(|d| d.query(method, p)).unwrap_or(V::Null)
+            }
+            _ => {
+                if !id.is_null() {
+                    send(
+                        &mut out,
+                        json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Método desconhecido"}}),
+                    )?
+                }
+                continue;
+            }
+        };
+        if !id.is_null() {
+            send(&mut out, json!({"jsonrpc":"2.0","id":id,"result":result}))?
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn module_definition_in_unicode_directory() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("módulos locais");
+        std::fs::create_dir(&dir).unwrap();
+        let file = dir.join("util.bfster");
+        std::fs::write(&file, "// header\nfn value():i32{ret 4}").unwrap();
+        let uri = file_uri(&dir.join("app.bfster"));
+        let src = "use local::util\nfn main(){@::out(util::value())}";
+        let doc = Document {
+            src: src.into(),
+            program: Some(analyze_doc(src, &uri).unwrap()),
+        };
+        let p = json!({"position":{"line":1,"character":24},"textDocument":{"uri":uri}});
+        let loc = doc.query("textDocument/definition", &p);
+        assert_eq!(loc[0]["uri"], file_uri(&file.canonicalize().unwrap()));
+        assert_eq!(loc[0]["range"]["start"], json!({"line":1,"character":3}));
+    }
+    #[test]
+    fn utf16_columns() {
+        assert_eq!(position("a\n🧪á", 8), json!({"line":1,"character":3}));
+    }
+    #[test]
+    fn references_respect_shadowing() {
+        let src = "fn main(){val x=1; if true{val x=3; @::out(x)} @::out(x)}";
+        let doc = Document {
+            src: src.into(),
+            program: Some(analyze(src).unwrap()),
+        };
+        let p = json!({"position":{"line":0,"character":14},"context":{"includeDeclaration":true}});
+        let refs = doc.query("textDocument/references", &p);
+        assert_eq!(refs.as_array().unwrap().len(), 2);
+        assert_eq!(
+            refs[1]["range"]["start"]["character"],
+            src.rfind('x').unwrap()
+        );
+    }
+
+    #[test]
+    fn rename_rejects_captures_and_preserves_shadowing() {
+        let src = "fn main(){val x=1; if true{val y=2; @::out(x)} @::out(x)}";
+        let p = analyze(src).unwrap();
+        for invalid in ["a+b", "true", "y", ""] {
+            assert!(rename(&p, src, "uri", 14, invalid).is_null())
+        }
+        let edits = rename(&p, src, "uri", 14, "amount");
+        assert_eq!(edits["changes"]["uri"].as_array().unwrap().len(), 3);
+        let s = "hello\n🧪x";
+        assert_eq!(offset(s, &json!({"line":1,"character":2})), Some(10));
+    }
+}

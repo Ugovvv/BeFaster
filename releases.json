@@ -1,0 +1,13 @@
+{
+  "0.1.1": {
+    "bfster-linux-x86_64": "fb8cb6a954ea7d06eb5c0dcd0dba6d7e9aecc1501fe6429502fbf50d7c3b8b60"
+  },
+  "0.1.3": {
+    "bfster-linux-x86_64": "08d1ff35e2bb6a3b6dc9f33f36d479ba0b7bf9653bdad0bc876dd0c7b050b12a",
+    "bfster-windows-x86_64.exe": "f3cdf5c071554fea9b18a6dcb39d33b0e027f8f7b084c92e2b81d1d31054cca9"
+  },
+  "0.1.3-beta": {
+    "bfster-linux-x86_64": "1a844d906542c6678e18c25c364cab9bc41bffedfa51e6b2fb165a89316051c6",
+    "bfster-windows-x86_64.exe": "7f1a9268fae9f410715c515363211881790d180fc8e8798867dfd79e9f9622a5"
+  }
+}

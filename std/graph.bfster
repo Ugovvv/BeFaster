@@ -1,0 +1,28 @@
+// Directed graph in compressed sparse row order.
+fn bfs(offsets: &i32[], targets: &i32[], start: i32, dist: &mut i32[]): i32:
+    val n = @::count(dist)
+    assert(@::count(offsets) == n + 1 && offsets[0] == 0 && offsets[n] == @::count(targets))
+    for i in 0..n:
+        assert(offsets[i] <= offsets[i + 1])
+        dist[i] = -1
+    mut queue = [0; n]
+    queue[0] = start
+    dist[start] = 0
+    mut head = 0
+    mut tail = 1
+    while head < tail:
+        val u = queue[head]
+        head += 1
+        for i in offsets[u]..offsets[u + 1]:
+            val v = targets[i]
+            if dist[v] == -1:
+                dist[v] = dist[u] + 1
+                queue[tail] = v
+                tail += 1
+    ret tail
+
+fn indegrees(targets: &i32[], degrees: &mut i32[]):
+    for i in 0..@::count(degrees):
+        degrees[i] = 0
+    for j in 0..@::count(targets):
+        degrees[targets[j]] += 1

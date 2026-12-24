@@ -1,0 +1,523 @@
+// The native adapter passes a borrowed UTF-8 byte span. Negative scan
+// results identify an error. Output pairs are half-open byte ranges.
+fn letter(c: i32): bool:
+    ret c == 95 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+
+fn decimal(c: i32): bool:
+    ret c >= 48 && c <= 57
+
+fn digit(c: i32, base: i32): bool:
+    if decimal(c):
+        ret c - 48 < base
+    ret base == 16 && ((c >= 65 && c <= 70) || (c >= 97 && c <= 102))
+
+fn digits(s: Bytes, start: i32, base: i32): i32:
+    mut ok = false
+    mut i = start
+    while i < @::length(s):
+        if digit(@::octet(s, i), base):
+            ok = true
+        elif @::octet(s, i) == 95 && ok:
+            ok = false
+        else:
+            brk
+        i += 1
+    if !ok:
+        ret -i - 1
+    ret i
+
+fn pair(a: i32, b: i32): bool:
+    if a == b:
+        ret a == 58 || a == 60 || a == 46 || a == 61 || a == 38 || a == 124
+    ret b == 61 && (a == 33 || a == 60 || a == 62 || a == 43 || a == 45 || a == 42 || a == 47 || a == 37)
+
+// JSON escapes in text literals. Source bytes are already valid UTF-8.
+fn hex4(s: Bytes, pos: i32, end: i32): i32:
+    if end - pos < 4:
+        ret -1
+    mut v = 0
+    for j in 0..4:
+        val i = pos + j
+        val c = @::octet(s, i)
+        if decimal(c):
+            v = v * 16 + c - 48
+        elif c >= 65 && c <= 70:
+            v = v * 16 + c - 55
+        elif c >= 97 && c <= 102:
+            v = v * 16 + c - 87
+        else:
+            ret -1
+    ret v
+
+fn validate_literal(s: Bytes, pos: i32, end: i32): i32:
+    mut i = pos
+    mut result = 0
+    while i < end:
+        val c = @::octet(s, i)
+        i += 1
+        if c == 0:
+            result = -7
+            cont
+        if c < 32:
+            ret -6
+        if c != 92:
+            cont
+        if i == end:
+            ret -6
+        val t = @::octet(s, i)
+        i += 1
+        if t == 117:
+            val code = hex4(s, i, end)
+            i += 4
+            if code < 0 || (code >= 56320 && code <= 57343):
+                ret -6
+            if code == 0:
+                result = -7
+            if code >= 55296 && code <= 56319:
+                if end - i < 6 || @::octet(s, i) != 92 || @::octet(s, i + 1) != 117:
+                    ret -6
+                val tail = hex4(s, i + 2, end)
+                if tail < 56320 || tail > 57343:
+                    ret -6
+                i += 6
+        elif !(t == 34 || t == 47 || t == 92 || t == 98 || t == 102 || t == 110 || t == 114 || t == 116):
+            ret -6
+    ret result
+
+fn scan(s: Bytes, out: &mut i32[]): i32:
+    val n = @::length(s)
+    mut i = 0
+    mut k = 0
+    while i < n:
+        val start = i
+        val c = @::octet(s, i)
+        i += 1
+        mut next = -1
+        if i < n:
+            next = @::octet(s, i)
+        if c == 32 || c == 9 || c == 10 || c == 12 || c == 13:
+            cont
+        if c == 47 && next == 47:
+            while i < n && @::octet(s, i) != 10:
+                i += 1
+            cont
+        if c == 47 && next == 42:
+            i += 1
+            while i + 1 < n && !(@::octet(s, i) == 42 && @::octet(s, i + 1) == 47):
+                i += 1
+            if i + 1 >= n:
+                out[0] = start
+                ret -1
+            i += 2
+            cont
+        if letter(c):
+            while i < n && (letter(@::octet(s, i)) || decimal(@::octet(s, i))):
+                i += 1
+        elif decimal(c):
+            mut base = 10
+            if c == 48:
+                if next == 120:
+                    base = 16
+                elif next == 98:
+                    base = 2
+                elif next == 111:
+                    base = 8
+            if base != 10:
+                i = digits(s, i + 1, base)
+                if i >= 0 && i < n && (decimal(@::octet(s, i)) || (letter(@::octet(s, i)) && @::octet(s, i) != 95)):
+                    out[0] = i
+                    ret -2
+            else:
+                i = digits(s, start, 10)
+                if i >= 0 && i + 1 < n && @::octet(s, i) == 46 && decimal(@::octet(s, i + 1)):
+                    i = digits(s, i + 1, 10)
+                if i >= 0 && i < n && (@::octet(s, i) == 69 || @::octet(s, i) == 101):
+                    i += 1
+                    if i < n && (@::octet(s, i) == 43 || @::octet(s, i) == 45):
+                        i += 1
+                    i = digits(s, i, 10)
+            if i < 0:
+                out[0] = -i - 1
+                ret -3
+        elif c == 34:
+            mut escaped = false
+            mut special = false
+            loop:
+                if i >= n || @::octet(s, i) == 10 || @::octet(s, i) == 13:
+                    out[0] = start
+                    ret -4
+                val ch = @::octet(s, i)
+                i += 1
+                if !escaped && ch == 34:
+                    brk
+                if ch == 92 || ch < 32:
+                    special = true
+                escaped = !escaped && ch == 92
+            if special:
+                val err = validate_literal(s, start + 1, i - 1)
+                if err < 0:
+                    out[0] = start
+                    out[1] = i
+                    ret err
+        elif pair(c, next):
+            i += 1
+            if c == 46 && i < n && @::octet(s, i) == 61:
+                i += 1
+        elif !(c == 64 || c == 38 || c == 40 || c == 41 || c == 91 || c == 93 || c == 123 || c == 125 || c == 43 || c == 45 || c == 42 || c == 47 || c == 37 || c == 60 || c == 62 || c == 61 || c == 33 || c == 44 || c == 58 || c == 59 || c == 46):
+            out[0] = start
+            ret -5
+        out[k] = start
+        out[k + 1] = i
+        k += 2
+    ret k
+
+// Convert spans to layout metadata. Each gap is scanned once.
+// Four spaces per tab. The last row represents end-of-input.
+fn token_info(s: Bytes, spans: &i32[], info: &mut i32[]): i32:
+    mut end = 0
+    mut suites = 0
+    for i in 0..@::count(info) / 2:
+        val p = i * 2
+        mut kind = 0
+        mut pos = @::length(s)
+        if p < @::count(spans):
+            pos = spans[p]
+            kind = 7
+            if spans[p + 1] == pos + 1:
+                val c = @::octet(s, pos)
+                if c == 58:
+                    kind = 1
+                    suites += 1
+                elif c == 123:
+                    kind = 2
+                elif c == 125:
+                    kind = 3
+                elif c == 59:
+                    kind = 4
+                elif c == 40 || c == 91:
+                    kind = 5
+                elif c == 41 || c == 93:
+                    kind = 6
+        mut start = -1
+        if end == 0:
+            start = 0
+        mut j = pos
+        while j > end:
+            j -= 1
+            if @::octet(s, j) == 10:
+                start = j + 1
+                brk
+        mut width = -1
+        if start >= 0:
+            width = 0
+            while start < pos:
+                val c = @::octet(s, start)
+                if c == 32:
+                    width += 1
+                elif c == 9:
+                    if width > 2147483643:
+                        ret -1
+                    width += 4
+                else:
+                    brk
+                start += 1
+        if kind == 0:
+            width = 0
+        else:
+            end = spans[p + 1]
+        info[p] = kind
+        info[p + 1] = width
+    ret suites
+
+// Four words per basic block: first op, end, successors (-1 if absent).
+// Four words per instruction: opcode, owner, destination, source offset.
+// State 0 unreachable, 1 absent, 2 available. Joins take the intersection.
+fn propagate(states: &mut i32[], dst: i32, value: i32): bool:
+    if dst >= 0 && (states[dst] == 0 || states[dst] > value):
+        states[dst] = value
+        ret true
+    ret false
+
+// Single-block MIR needs only one visit. State is indexed by the dense
+// move-source slots supplied by the host; -1 marks an irrelevant operand.
+fn linear(ops: &i32[], moved: &mut i32[]): i32:
+    mut i = 0
+    while i < @::count(ops):
+        val op = ops[i]
+        val slot = ops[i + 1]
+        if slot >= 0:
+            if (op == 2 || op == 3) && moved[slot] == 1:
+                ret i
+            if op == 2 || op == 4:
+                moved[slot] = 1
+            elif op == 1:
+                moved[slot] = 0
+        if op == 2 && ops[i + 2] >= 0:
+            moved[ops[i + 2]] = 0
+        i += 4
+    ret -1
+
+fn ownership(cfg: &i32[], ops: &i32[], states: &mut i32[], id: i32, initial: i32): i32:
+    val n = @::count(states)
+    for b in 0..n:
+        states[b] = 0
+    states[0] = initial
+    mut changed = true
+    while changed:
+        changed = false
+        for b in 0..n:
+            mut state = states[b]
+            if state == 0:
+                cont
+            val p = b * 4
+            mut i = cfg[p]
+            while i < cfg[p + 1]:
+                val op = ops[i]
+                if ops[i + 1] == id:
+                    if (op == 2 || op == 3) && state == 1:
+                        ret ops[i + 3]
+                    if op == 1:
+                        state = 2
+                    elif op == 2 || op == 4:
+                        state = 1
+                if op == 2 && ops[i + 2] == id:
+                    state = 2
+                i += 4
+            if propagate(states, cfg[p + 2], state):
+                changed = true
+            if propagate(states, cfg[p + 3], state):
+                changed = true
+    ret -1
+
+// A borrow remains live until its last reachable use, including backedges.
+fn loan(cfg: &i32[], ops: &i32[], states: &mut i32[], alias: i32, owner: i32, exclusive: i32): i32:
+    val n = @::count(states)
+    mut changed = true
+    while changed:
+        changed = false
+        for offset in 0..n:
+            val b = n - offset - 1
+            if states[b] == 0:
+                cont
+            val p = b * 4
+            val x = cfg[p + 2]
+            val y = cfg[p + 3]
+            mut active = (x >= 0 && states[x] == 2) || (y >= 0 && states[y] == 2)
+            mut i = cfg[p + 1]
+            while i > cfg[p]:
+                i -= 4
+                val op = ops[i]
+                val id = ops[i + 1]
+                if op == 5 && id == alias:
+                    active = false
+                elif op == 6:
+                    if id == alias:
+                        active = true
+                    elif active && id == owner && (exclusive == 1 || ops[i + 2] == 1):
+                        ret ops[i + 3]
+            if active && states[b] != 2:
+                states[b] = 2
+                changed = true
+    ret -1
+
+// Result 0 rejects the expression, 1 yields bool, 2 preserves the type.
+// Classes: 1 integer, 2 float, 3 bool, 4 equality only, 5 aggregate.
+fn binary_rule(op: str, kind: i32): i32:
+    if op == "==" || op == "!=":
+        if kind != 5:
+            ret 1
+    elif op == "&&" || op == "||":
+        if kind == 3:
+            ret 1
+    elif kind == 1 || kind == 2:
+        if op == "<" || op == ">" || op == "<=" || op == ">=":
+            ret 1
+        if op == "+" || op == "-" || op == "*" || op == "/" || (op == "%" && kind == 1):
+            ret 2
+    ret 0
+
+// Shunting yard. Operands are nonnegative, operator j is encoded as -j-1.
+// The scratch stack grows downwards from the end of the same buffer.
+fn postfix(powers: &i32[], output: &mut i32[]): i32:
+    val n = @::count(powers)
+    val limit = @::count(output)
+    mut top = limit
+    mut k = 0
+    for i in 0..=n:
+        output[k] = i
+        k += 1
+        while top < limit:
+            val prev = output[top]
+            if i < n && powers[prev] < powers[i]:
+                brk
+            output[k] = -prev - 1
+            k += 1
+            top += 1
+        if i < n:
+            top -= 1
+            output[top] = i
+    ret k
+
+// Normalize indentation using a stack of (brace depth, parent, width).
+// Pairs in the input encode kind and indentation (-1 on the same line).
+// Output per token: -1 opens a block, otherwise 2 * closes + separator.
+fn layout(tokens: &i32[], events: &mut i32[], stack: &mut i32[]): i32:
+    const eof = 0
+    const colon = 1
+    const open = 2
+    const close = 3
+    const semicolon = 4
+    const left = 5
+    const right = 6
+    mut parens = 0
+    mut braces = 0
+    mut indent = 0
+    mut top = 0
+    mut prev = eof
+    for i in 0..@::count(events):
+        val kind = tokens[2 * i]
+        val spaces = tokens[2 * i + 1]
+        mut event = 0
+        if spaces >= 0 && parens == 0:
+            if prev == colon:
+                if kind == eof || spaces <= indent:
+                    events[0] = i
+                    ret 1
+                stack[top] = braces
+                stack[top + 1] = indent
+                stack[top + 2] = spaces
+                top += 3
+                event = -1
+            else:
+                if prev != eof && prev != open && prev != close && prev != semicolon && kind != open:
+                    event = 1
+                while top > 0 && stack[top - 3] == braces:
+                    if kind != eof && spaces >= stack[top - 1]:
+                        brk
+                    if kind != eof && spaces > stack[top - 2]:
+                        events[0] = i
+                        ret 2
+                    top -= 3
+                    event += 2
+                if kind != eof:
+                    val same = top > 0 && stack[top - 3] == braces
+                    if (same && stack[top - 1] != spaces) || (!same && braces == 0 && spaces != 0):
+                        events[0] = i
+                        ret 3
+            indent = spaces
+        if kind == left:
+            parens += 1
+        elif kind == right && parens > 0:
+            parens -= 1
+        elif kind == open:
+            braces += 1
+        elif kind == close:
+            if top > 0 && stack[top - 3] == braces:
+                events[0] = i
+                ret 4
+            if braces > 0:
+                braces -= 1
+        events[i] = event
+        prev = kind
+    ret 0
+
+// Emit the final token stream, including EOF. Positive ends are byte
+// offsets. Negative ends denote synthetic {, ; and } respectively.
+fn assemble(spans: &i32[], events: &i32[], size: i32, stream: &mut i32[]): i32:
+    mut k = 0
+    for i in 0..@::count(events):
+        val event = events[i]
+        mut pos = size
+        mut end = size
+        if i * 2 < @::count(spans):
+            pos = spans[2 * i]
+            end = spans[2 * i + 1]
+        if event < 0:
+            stream[k - 1] = -1
+        else:
+            if event % 2 == 1:
+                stream[k] = spans[i * 2 - 1]
+                stream[k + 1] = -2
+                k += 2
+            mut closing = event / 2
+            while closing > 0:
+                stream[k] = pos
+                stream[k + 1] = -3
+                k += 2
+                closing -= 1
+        stream[k] = pos
+        stream[k + 1] = end
+        k += 2
+    ret k
+
+// Top-level public API projection. Spans exclude literals and comments
+// from delimiter detection. Every row is [kind, begin, end].
+fn api(s: Bytes, spans: &i32[], rows: &mut i32[]): i32:
+    mut i = 0
+    mut n = 0
+    mut braces = 0
+    while i < @::count(spans):
+        val a = spans[i]
+        val z = spans[i + 1]
+        val c = @::octet(s, a)
+        if c == 123:
+            braces += 1
+        elif c == 125:
+            braces -= 1
+        mut kind = 0
+        if braces == 0:
+            if c == 102 && z == a + 2 && @::octet(s, a + 1) == 110:
+                kind = 1
+            elif c == 115 && z == a + 6 && @::octet(s, a + 1) == 116 && @::octet(s, a + 2) == 114 && @::octet(s, a + 3) == 117 && @::octet(s, a + 4) == 99 && @::octet(s, a + 5) == 116:
+                kind = 2
+            elif c == 101 && z == a + 4 && @::octet(s, a + 1) == 110 && @::octet(s, a + 2) == 117 && @::octet(s, a + 3) == 109:
+                kind = 3
+        if kind != 0:
+            mut end = z
+            mut j = i + 2
+            while j < @::count(spans):
+                val lo = spans[j]
+                val hi = spans[j + 1]
+                if @::octet(s, lo) == 123:
+                    brk
+                if @::octet(s, lo) == 58 && hi == lo + 1:
+                    mut p = hi
+                    while p < @::length(s) && (@::octet(s, p) == 32 || @::octet(s, p) == 9):
+                        p += 1
+                    if p == @::length(s) || @::octet(s, p) == 10 || @::octet(s, p) == 13 || @::octet(s, p) == 47:
+                        brk
+                end = hi
+                j += 2
+            rows[n] = kind
+            rows[n + 1] = a
+            rows[n + 2] = end
+            n += 3
+        i += 2
+    ret n
+
+fn main():
+    val pairs = [1, 0, 7, 4, 0, 0]
+    mut events = [0; 3]
+    mut stack = [0; 3]
+    assert(layout(&pairs, &mut events, &mut stack) == 0 && events[1] == -1 && events[2] == 3)
+    val positions = [0, 1, 6, 7]
+    mut stream = [0; 10]
+    assert(assemble(&positions, &events, 7, &mut stream) == 10)
+    assert(stream[1] == -1 && stream[5] == -2 && stream[7] == -3 && stream[9] == 7)
+    mut out = [0, 0]
+    val data = [0, 0, -1, -1]
+    val powers = [5, 6, 5]
+    mut order = [0; 10]
+    assert(postfix(&powers, &mut order) == 7 && order[3] == -2 && order[4] == -1)
+    assert(scan(@::as_bytes("$"), &mut out) == -5)
+    mut meta = [0; 4]
+    val span = [0, 1]
+    mut rows = [0; 3]
+    assert(api(@::as_bytes(":"), &span, &mut rows) == 0)
+    assert(token_info(@::as_bytes(":"), &span, &mut meta) == 1)
+    val commands = [2, 0, -1, 7, 3, 0, 0, 9]
+    mut flags = [0]
+    assert(linear(&commands, &mut flags) == 4)
+    assert(ownership(&data, &data, &mut out, 1, 1) == -1)
+    assert(loan(&data, &data, &mut out, 1, 2, 0) == -1)
+    assert(binary_rule("==", 1) == 1)

@@ -1,0 +1,18 @@
+fn growth(capacity: i32, need: i32): i32 {
+    if (capacity > 1073741823) { ret need; }
+    val doubled = capacity * 2;
+    if (doubled < 4 && need <= 4) { ret 4; }
+    if (doubled < need) { ret need; }
+    ret doubled;
+}
+
+fn threshold(live: i64, minimum: i64): i64 {
+    if (live < minimum / 2) { ret minimum; }
+    if (live > 4611686018427387903) { ret 9223372036854775807; }
+    ret live * 2;
+}
+
+fn main(): i32 {
+    assert(growth(1, 3) == 4 && threshold(10, 64) == 64);
+    ret 0;
+}

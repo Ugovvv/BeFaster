@@ -1,0 +1,32 @@
+fn empty(s: str): bool:
+    ret @::bytes(s) == 0
+
+fn ascii(s: str): bool:
+    ret @::bytes(s) == @::chars(s)
+
+fn digits(s: str): bool:
+    val n = @::bytes(s)
+    for i in 0..n:
+        val c = @::byte(s, i)
+        if c < 48 || c > 57:
+            ret false
+    ret n > 0
+
+fn count_byte(s: str, code: i32): i32:
+    mut count = 0
+    for i in 0..@::bytes(s):
+        if @::byte(s, i) == code:
+            count += 1
+    ret count
+
+fn lines(s: str): i32:
+    val n = @::bytes(s)
+    if n == 0:
+        ret 0
+    val breaks = text::count_byte(s, 10)
+    if @::byte(s, n - 1) == 10:
+        ret breaks
+    ret breaks + 1
+
+fn words(s: str): i32:
+    ret @::words(s)

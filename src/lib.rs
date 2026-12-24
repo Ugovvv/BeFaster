@@ -1,0 +1,143 @@
+mod generic;
+mod modules;
+pub mod native;
+pub mod packages;
+mod generated {
+    include!(concat!(env!("OUT_DIR"), "/generated.rs"));
+}
+pub mod backend;
+pub mod check;
+pub mod expand;
+pub mod fold;
+pub mod hir;
+pub mod lexer;
+pub mod lsp;
+pub mod mir;
+pub mod parser;
+
+#[derive(Debug)]
+pub struct Error {
+    pub pos: usize,
+    pub len: usize,
+    pub msg: String,
+}
+pub type Result<T> = std::result::Result<T, Error>;
+
+pub fn analyze(source: &str) -> Result<hir::Program> {
+    analyze_at(source, None)
+}
+pub fn analyze_at(source: &str, dir: Option<&std::path::Path>) -> Result<hir::Program> {
+    let mut ast = parser::parse(lexer::lex(source)?)?;
+    let offset = source.len() + 1 + parser::STD.iter().map(|(_, s)| s.len() + 1).sum::<usize>();
+    let files = modules::load(&mut ast, dir, offset)?;
+    // Nested generic calls can share their original source position in
+    // several specializations. Keep emitted function IDs globally unique.
+    let mut ids = std::collections::HashSet::new();
+    for (i, f) in ast.functions.iter_mut().enumerate() {
+        if !ids.insert(f.name.pos) {
+            f.name.pos = usize::MAX - i;
+        }
+    }
+    let mut program = check::check(ast).map_err(|e| {
+        if let Some((span, name, path, src)) = files.iter().find(|(r, ..)| r.contains(&e.pos)) {
+            let mut error = e;
+            error.pos -= span.start;
+            return name.err(diagnostic(&path.to_string_lossy(), src, &error));
+        }
+        if e.pos > source.len() {
+            lexer::Token::new(0, "").err(format!("biblioteca: {}", e.msg))
+        } else {
+            e
+        }
+    })?;
+    if let Some(site) = program.gc_site
+        && site > source.len()
+    {
+        program.gc_site = Some(
+            files
+                .iter()
+                .find(|(r, ..)| r.contains(&site))
+                .map_or(0, |(_, name, ..)| name.pos),
+        );
+    }
+    for f in &program.functions {
+        if let Some((span, _, path, src)) =
+            files.iter().find(|(span, ..)| span.contains(&f.name.pos))
+        {
+            let prefix = &src[..f.name.pos - span.start];
+            program.external.insert(
+                f.name.pos,
+                hir::Definition {
+                    path: path.clone(),
+                    line: prefix.bytes().filter(|b| *b == b'\n').count(),
+                    column: prefix.rsplit('\n').next().unwrap().encode_utf16().count(),
+                    len: f.name.text.rsplit("::").next().unwrap().len(),
+                },
+            );
+        }
+    }
+    program.symbols.retain(|s| s.token.pos < source.len());
+    Ok(program)
+}
+pub fn line_col(source: &str, pos: usize) -> (usize, usize) {
+    let prefix = &source[..pos];
+    (
+        prefix.bytes().filter(|b| *b == b'\n').count() + 1,
+        prefix.rsplit('\n').next().unwrap().chars().count() + 1,
+    )
+}
+pub fn diagnostic(path: &str, source: &str, e: &Error) -> String {
+    let (line, col) = line_col(source, e.pos);
+    let excerpt = source.split('\n').nth(line - 1).unwrap_or("");
+    let pad: String = excerpt
+        .chars()
+        .take(col - 1)
+        .map(|c| if c == '\t' { c } else { ' ' })
+        .collect();
+    format!("{path}:{line}:{col}: erro: {}\n{excerpt}\n{pad}^", e.msg)
+}
+
+pub fn format(source: &str) -> Result<String> {
+    let tokens = lexer::lex(source)?;
+    parser::parse(tokens.clone())?;
+    let mut depth = 0usize;
+    let mut i = 0;
+    let mut start = 0;
+    let mut out = String::new();
+    for line in source.split_inclusive('\n') {
+        let end = start + line.len();
+        let mut first = true;
+        let mut padding = depth;
+        while i < tokens.len() && tokens[i].pos < end {
+            let tok = &tokens[i];
+            if tok.text == "}" {
+                depth = depth.saturating_sub(1)
+            }
+            if first {
+                padding = depth
+            }
+            if tok.text == "{" {
+                depth += 1
+            }
+            if tok.text != "}" || source[tok.pos..].starts_with('}') {
+                first = false
+            }
+            i += 1;
+        }
+        if !line.trim().is_empty() {
+            out.push_str(&"    ".repeat(padding));
+            out.push_str(line.trim())
+        }
+        out.push('\n');
+        start = end;
+    }
+    let after = lexer::lex(&out)?;
+    if tokens
+        .iter()
+        .map(|t| &t.text)
+        .ne(after.iter().map(|t| &t.text))
+    {
+        return Err(lexer::Token::new(0, "").err("formatação alteraria os blocos"));
+    }
+    Ok(out)
+}

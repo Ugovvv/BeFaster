@@ -1,0 +1,56 @@
+// Resolve the request before touching the filesystem.
+// Result: invalid (-1), help (0), list (1), packaged (2), explicit (3), active (4).
+fn plan(cmd: str, argc: i32, steps: &mut i32[]): i32:
+    const download = 1
+    const activate = 2
+    const execute = 3
+    const path = 4
+    const verify = 5
+    for i in 0..@::count(steps):
+        steps[i] = 0
+    if cmd == "help" || cmd == "-h" || cmd == "--help":
+        ret 0
+    if cmd == "list" && argc == 1:
+        ret 1
+    if cmd == "install" && (argc == 1 || argc == 2):
+        steps[0] = download
+        steps[1] = activate
+        if argc == 1:
+            ret 2
+        ret 3
+    if cmd == "fetch" && argc == 2:
+        steps[0] = download
+        steps[1] = verify
+        ret 3
+    if cmd == "rollback" && argc == 1:
+        steps[0] = activate
+        ret 5
+    if cmd == "use" && argc == 2:
+        steps[0] = activate
+        ret 3
+    if cmd == "run":
+        steps[0] = execute
+        ret 4
+    if cmd == "path" && argc == 1:
+        steps[0] = path
+        ret 4
+    if cmd == "verify" && argc == 1:
+        steps[0] = verify
+        ret 4
+    ret -1
+
+fn status(active: i32, installed: i32): i32:
+    if active == 1 && installed == 0:
+        ret 3
+    ret active + installed
+
+fn main():
+    mut actions = [0; 5]
+    assert(plan("install", 1, &mut actions) == 2)
+    assert(actions[0] == 1 && actions[1] == 2)
+    assert(plan("fetch", 2, &mut actions) == 3)
+    assert(actions[0] == 1 && actions[1] == 5)
+    assert(plan("run", 4, &mut actions) == 4 && actions[0] == 3)
+    assert(plan("rollback", 1, &mut actions) == 5 && actions[0] == 2)
+    assert(plan("use", 1, &mut actions) == -1)
+    assert(status(1, 0) == 3 && status(1, 1) == 2)

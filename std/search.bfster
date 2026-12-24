@@ -1,0 +1,22 @@
+fn find(xs: &i32[], key: i32): i32:
+    for i in 0..@::count(xs):
+        if xs[i] == key:
+            ret i
+    ret -1
+
+fn lower_bound(xs: &i32[], key: i32): i32:
+    mut lo = 0
+    mut hi = @::count(xs)
+    while lo < hi:
+        val mid = lo + (hi - lo) / 2
+        if xs[mid] < key:
+            lo = mid + 1
+        else:
+            hi = mid
+    ret lo
+
+fn binary(xs: &i32[], key: i32): i32:
+    val i = search::lower_bound(xs, key)
+    if i < @::count(xs) && xs[i] == key:
+        ret i
+    ret -1

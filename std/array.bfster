@@ -1,0 +1,46 @@
+fn reverse(xs: &mut i32[]):
+    val n = @::count(xs)
+    for i in 0..n / 2:
+        val j = n - i - 1
+        val temp = xs[i]
+        xs[i] = xs[j]
+        xs[j] = temp
+
+fn fill(xs: &mut i32[], v: i32):
+    for i in 0..@::count(xs):
+        xs[i] = v
+
+fn prefix_sum(xs: &mut i32[]):
+    for i in 1..@::count(xs):
+        xs[i] += xs[i - 1]
+
+fn sorted(xs: &i32[]): bool:
+    for i in 1..@::count(xs):
+        if xs[i - 1] > xs[i]:
+            ret false
+    ret true
+
+fn sort(xs: &mut i32[]):
+    val n = @::count(xs)
+    // Heapify bottom-up, then move each maximum to the end.
+    mut start = n / 2
+    mut end = n
+    while end > 1:
+        if start > 0:
+            start -= 1
+        else:
+            end -= 1
+            val top = xs[0]
+            xs[0] = xs[end]
+            xs[end] = top
+        mut parent = start
+        while parent < end / 2:
+            mut child = parent * 2 + 1
+            if child + 1 < end && xs[child] < xs[child + 1]:
+                child += 1
+            if xs[parent] >= xs[child]:
+                brk
+            val temp = xs[parent]
+            xs[parent] = xs[child]
+            xs[child] = temp
+            parent = child

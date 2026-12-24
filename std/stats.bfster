@@ -1,0 +1,47 @@
+fn sum(xs: &i32[]): i32:
+    mut total = 0
+    for i in 0..@::count(xs):
+        total += xs[i]
+    ret total
+
+fn min(xs: &i32[]): i32:
+    mut best = xs[0]
+    for i in 1..@::count(xs):
+        if xs[i] < best:
+            best = xs[i]
+    ret best
+
+fn max(xs: &i32[]): i32:
+    mut best = xs[0]
+    for i in 1..@::count(xs):
+        if xs[i] > best:
+            best = xs[i]
+    ret best
+
+fn count(xs: &i32[], value: i32): i32:
+    mut total = 0
+    for i in 0..@::count(xs):
+        if xs[i] == value:
+            total += 1
+    ret total
+
+fn mean(xs: &f64[]): f64:
+    assert(@::count(xs) > 0)
+    mut n = 0.0
+    mut m = 0.0
+    for i in 0..@::count(xs):
+        n += 1.0
+        m += (xs[i] - m) / n
+    ret m
+
+fn variance(xs: &f64[]): f64:
+    assert(@::count(xs) > 0)
+    mut n = 0.0
+    mut m = 0.0
+    mut m2 = 0.0
+    for i in 0..@::count(xs):
+        n += 1.0
+        val delta = xs[i] - m
+        m += delta / n
+        m2 += delta * (xs[i] - m)
+    ret m2 / n

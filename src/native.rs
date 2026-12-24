@@ -1,0 +1,133 @@
+//! ABI for compiler/core.bfster. Only this module constructs Array descriptors.
+//! The generated routines are synchronous, never retain pointers, and write
+//! exclusively through parameters declared &mut in the BeFaster source.
+use std::ffi::{CString, c_char};
+
+#[repr(C)]
+struct Array {
+    data: *const i32,
+    len: i32,
+    cap: i32,
+}
+fn array(s: &[i32]) -> Array {
+    let len = i32::try_from(s.len()).unwrap();
+    Array {
+        data: s.as_ptr(),
+        len,
+        cap: len,
+    }
+}
+fn output(s: &mut [i32]) -> Array {
+    let len = i32::try_from(s.len()).unwrap();
+    Array {
+        data: s.as_mut_ptr(),
+        len,
+        cap: len,
+    }
+}
+unsafe extern "C" {
+    fn bfcore_assemble(spans: Array, events: Array, size: i32, stream: Array) -> i32;
+    fn bfcore_layout(tokens: Array, events: Array, stack: Array) -> i32;
+    fn bfcore_postfix(powers: Array, out: Array) -> i32;
+    fn bfcore_token_info(source: Array, spans: Array, info: Array) -> i32;
+    fn bfcore_scan(src: Array, out: Array) -> i32;
+    fn bfcore_binary_rule(op: *const c_char, kind: i32) -> i32;
+    fn bfcore_plan(cmd: *const c_char, argc: i32, steps: Array) -> i32;
+    fn bfcore_status(active: i32, installed: i32) -> i32;
+    fn bfcore_api(s: Array, spans: Array, rows: Array) -> i32;
+    fn bfcore_linear(ops: Array, moved: Array) -> i32;
+    fn bfcore_ownership(cfg: Array, ops: Array, states: Array, id: i32, initial: i32) -> i32;
+    fn bfcore_loan(
+        cfg: Array,
+        ops: Array,
+        states: Array,
+        alias: i32,
+        owner: i32,
+        exclusive: i32,
+    ) -> i32;
+}
+pub(crate) fn assemble(spans: &[i32], events: &[i32], size: i32, stream: &mut [i32]) -> usize {
+    unsafe { bfcore_assemble(array(spans), array(events), size, output(stream)) as usize }
+}
+pub(crate) fn layout(tokens: &[i32], events: &mut [i32], stack: &mut [i32]) -> i32 {
+    unsafe { bfcore_layout(array(tokens), output(events), output(stack)) }
+}
+pub(crate) fn postfix(powers: &[i32]) -> Vec<i32> {
+    let mut out = vec![0; 3 * powers.len() + 1];
+    let n = unsafe { bfcore_postfix(array(powers), output(&mut out)) };
+    out.truncate(n as usize);
+    out
+}
+fn bytes(src: &[u8]) -> Array {
+    Array {
+        data: src.as_ptr().cast(),
+        len: i32::try_from(src.len()).unwrap(),
+        cap: 0,
+    }
+}
+pub(crate) fn scan(src: &[u8], out: &mut [i32]) -> i32 {
+    unsafe { bfcore_scan(bytes(src), output(out)) }
+}
+pub(crate) fn token_info(src: &[u8], spans: &[i32], info: &mut [i32]) -> i32 {
+    unsafe { bfcore_token_info(bytes(src), array(spans), output(info)) }
+}
+pub(crate) fn binary(op: &str, class: i32) -> i32 {
+    let op = CString::new(op).unwrap();
+    unsafe { bfcore_binary_rule(op.as_ptr(), class) }
+}
+pub fn version_status(active: bool, installed: bool) -> i32 {
+    unsafe { bfcore_status(active.into(), installed.into()) }
+}
+pub fn plan(cmd: &str, argc: usize, steps: &mut [i32; 5]) -> i32 {
+    let Ok(cmd) = CString::new(cmd) else {
+        return -1;
+    };
+    unsafe { bfcore_plan(cmd.as_ptr(), argc as i32, output(steps)) }
+}
+pub(crate) fn linear(ops: &[i32], moved: &mut [i32]) -> i32 {
+    unsafe { bfcore_linear(array(ops), output(moved)) }
+}
+pub(crate) fn ownership(
+    cfg: &[i32],
+    ops: &[i32],
+    states: &mut [i32],
+    id: i32,
+    initial: i32,
+) -> i32 {
+    unsafe { bfcore_ownership(array(cfg), array(ops), output(states), id, initial) }
+}
+pub(crate) fn loan(
+    cfg: &[i32],
+    ops: &[i32],
+    states: &mut [i32],
+    alias: i32,
+    owner: i32,
+    exclusive: bool,
+) -> i32 {
+    unsafe {
+        bfcore_loan(
+            array(cfg),
+            array(ops),
+            output(states),
+            alias,
+            owner,
+            exclusive.into(),
+        )
+    }
+}
+
+/// Return signature slices without expanding or dropping unused templates.
+pub fn signatures(source: &str) -> crate::Result<Vec<&str>> {
+    crate::parser::parse(crate::lexer::lex(source)?)?;
+    let mut spans = vec![0; source.len() * 2];
+    let n = scan(source.as_bytes(), &mut spans);
+    let spans = &spans[..n as usize];
+    let mut rows = vec![0; spans.len() + 3];
+    let len = unsafe { bfcore_api(bytes(source.as_bytes()), array(spans), output(&mut rows)) };
+    Ok(rows[..len as usize]
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|r| &source[r[1] as usize..r[2] as usize])
+        .collect())
+}

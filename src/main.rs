@@ -1,0 +1,422 @@
+mod bench;
+mod incremental;
+use bfster::{analyze_at, backend, diagnostic, fold};
+use std::{
+    env, fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, ExitCode, Stdio},
+};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+const HELP: &str = "bfster — BeFaster
+  bfster pkg add NOME ARQUIVO.bfster | remove NOME | list | verify | vendor DIR
+  bfster doc ARQUIVO.bfster
+  bfster new DIRETÓRIO
+  bfster mir | expand [ARQUIVO.bfster]
+  bfster std [MÓDULO]
+  --no-gc em check, build, run, test ou bench proíbe recursos do GC
+  bfster check [ARQUIVO.bfster]
+  bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental]
+  bfster run [ARQUIVO.bfster] [--release] [--stats] [-- ARG...]
+  bfster bench [ARQUIVO.bfster] [--runs N] [--goal-ms MS] [--expect LINHA] [--json] [-- ARG...]
+  bfster fmt [ARQUIVO.bfster] [--check]
+  bfster test [DIRETÓRIO|ARQUIVO.bfster] [--release]
+  bfster doctor | version | lsp
+Entrada padrão do projeto: src/main.bfster
+Saída padrão: .bfster/{debug,release}/NOME";
+const START: &str = "fn main():\n    @::out(\"Olá, BeFaster!\")\n";
+fn main() -> ExitCode {
+    match cli() {
+        Ok(code) => ExitCode::from(code),
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+fn cc() -> Command {
+    Command::new(env::var_os("CC").unwrap_or_else(|| {
+        if cfg!(windows) {
+            "gcc".into()
+        } else {
+            "cc".into()
+        }
+    }))
+}
+#[derive(Default)]
+struct Options {
+    release: bool,
+    emit: bool,
+    stats: bool,
+    no_gc: bool,
+    incremental: bool,
+    verify: bool,
+    args: Vec<String>,
+    bench: bench::Options,
+}
+fn cli() -> Result<u8> {
+    let mut args = env::args().skip(1);
+    let action = args.next().unwrap_or_default();
+    let cmd = action.as_str();
+    if cmd == "pkg" {
+        return bfster::packages::command(&args.collect::<Vec<_>>());
+    }
+    let mut options = Options {
+        release: cmd == "bench",
+        ..Default::default()
+    };
+    let mut input = None;
+
+    let mut output = None;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--runs" if cmd == "bench" => {
+                options.bench.runs = Some(args.next().ok_or("faltou quantidade")?.parse()?)
+            }
+            "--goal-ms" if cmd == "bench" => {
+                options.bench.goal = Some(args.next().ok_or("faltou meta")?.parse()?)
+            }
+            "--expect" if cmd == "bench" => {
+                options.bench.expect = Some(args.next().ok_or("faltou saída esperada")?)
+            }
+            "--json" if cmd == "bench" => options.bench.json = true,
+            "--" if matches!(cmd, "run" | "bench") => {
+                options.args.extend(args);
+                break;
+            }
+            "--release" if matches!(cmd, "run" | "build" | "test") => options.release = true,
+            "--incremental" if cmd == "build" => options.incremental = true,
+            "--no-gc" if matches!(cmd, "check" | "build" | "test" | "run" | "bench") => {
+                options.no_gc = true
+            }
+            "--stats" if cmd == "run" => options.stats = true,
+            "--emit-c" if cmd == "build" => options.emit = true,
+            "--check" if cmd == "fmt" => options.verify = true,
+            "-o" if cmd == "build" && output.is_none() => {
+                output = Some(PathBuf::from(args.next().ok_or("faltou destino de -o")?))
+            }
+            s if !s.starts_with('-')
+                && input.is_none()
+                && matches!(
+                    cmd,
+                    "std"
+                        | "doc"
+                        | "expand"
+                        | "run"
+                        | "build"
+                        | "check"
+                        | "mir"
+                        | "bench"
+                        | "new"
+                        | "test"
+                        | "fmt"
+                ) =>
+            {
+                input = Some(PathBuf::from(s))
+            }
+            _ => return Err(format!("argumento inválido: {a}\n{HELP}").into()),
+        }
+    }
+    match cmd {
+        "help" | "--help" | "-h" | "" => println!("{HELP}"),
+        "version" | "--version" | "-V" => println!("bfster {}", env!("CARGO_PKG_VERSION")),
+        "doc" => {
+            let file = input.ok_or("informe o arquivo para documentar")?;
+            let source = fs::read_to_string(&file)?;
+            let signatures = bfster::native::signatures(&source)
+                .map_err(|e| diagnostic(&file.to_string_lossy(), &source, &e))?;
+            println!("# {}\n", file.file_name().unwrap().to_string_lossy());
+            for sig in signatures {
+                println!("```bfster\n{sig}\n```\n");
+            }
+        }
+        "std" => {
+            let modules = bfster::parser::STD;
+            if let Some(name) = input {
+                let (_, src) = modules
+                    .iter()
+                    .find(|(module, _)| Path::new(module) == name)
+                    .ok_or("módulo desconhecido")?;
+                print!("{src}")
+            } else {
+                for (module, _) in modules {
+                    println!("use std::{module}")
+                }
+            }
+        }
+        "doctor" => {
+            println!("{}-{}", env::consts::OS, env::consts::ARCH);
+            let version = cc().arg("--version").output()?;
+            if !version.status.success() {
+                return Err("backend indisponível".into());
+            }
+            println!(
+                "{}",
+                String::from_utf8_lossy(&version.stdout)
+                    .lines()
+                    .next()
+                    .unwrap_or_default()
+            );
+            let dir = tempfile::tempdir()?;
+            let file = dir.path().join("doctor.bfster");
+            fs::write(&file, "fn main() { assert(6 * 7 == 42) }")?;
+            return process("run", &file, None, &options);
+        }
+        "lsp" => bfster::lsp::serve()?,
+        "new" => {
+            let dir = input.ok_or("informe um diretório novo")?;
+            fs::create_dir(&dir)?;
+            fs::create_dir(dir.join("src"))?;
+            fs::create_dir(dir.join("tests"))?;
+            fs::write(dir.join("src/main.bfster"), START)?;
+            fs::write(
+                dir.join("tests/basic.bfster"),
+                "fn main():\n    assert(2 + 2 == 4)\n",
+            )?;
+            fs::write(dir.join(".gitignore"), ".bfster/\n")?;
+            println!("Criado {}", dir.display());
+        }
+        "test" => {
+            let dir = input.unwrap_or_else(|| "tests".into());
+            let mut paths = if dir.is_dir() {
+                fs::read_dir(&dir)?
+                    .map(|x| x.map(|v| v.path()))
+                    .collect::<std::io::Result<Vec<_>>>()?
+            } else {
+                vec![dir]
+            };
+            paths.retain(|p| p.extension().is_some_and(|e| e == "bfster"));
+            paths.sort();
+            if paths.is_empty() {
+                return Err("nenhum teste .bfster".into());
+            }
+            let mut failures = 0;
+            for path in &paths {
+                match process("run", path, None, &options) {
+                    Ok(0) => println!("ok {}", path.display()),
+                    result => {
+                        failures += 1;
+                        eprintln!(
+                            "falhou {}: {}",
+                            path.display(),
+                            match result {
+                                Ok(n) => format!("saída {n}"),
+                                Err(e) => e.to_string(),
+                            }
+                        )
+                    }
+                }
+            }
+            println!("{} teste(s), {failures} falha(s)", paths.len());
+            return Ok(u8::from(failures > 0));
+        }
+        "expand" | "bench" | "mir" | "check" | "build" | "run" | "fmt" => {
+            return process(
+                cmd,
+                &input.unwrap_or_else(|| "src/main.bfster".into()),
+                output,
+                &options,
+            );
+        }
+        _ => return Err(format!("comando desconhecido: {cmd}\n{HELP}").into()),
+    }
+    Ok(0)
+}
+fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -> Result<u8> {
+    let Options {
+        release,
+        emit,
+        verify,
+        ..
+    } = *options;
+    if !file.extension().is_some_and(|s| s == "bfster") {
+        return Err("esperava arquivo .bfster".into());
+    }
+    let src = fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let err = |e| diagnostic(&file.to_string_lossy(), &src, &e);
+    if cmd == "fmt" {
+        let formatted = bfster::format(&src).map_err(err)?;
+        if formatted != src {
+            if verify {
+                return Err(format!("{} precisa de formatação", file.display()).into());
+            }
+            fs::write(file, formatted)?;
+        }
+        return Ok(0);
+    }
+    if options.incremental && (emit || output.is_some()) {
+        return Err("use --incremental com a saída padrão, sem --emit-c e sem -o".into());
+    }
+    let path = output.clone().unwrap_or_else(|| {
+        Path::new(".bfster")
+            .join(if release { "release" } else { "debug" })
+            .join({
+                let mut name = file.file_stem().unwrap().to_owned();
+                name.push(env::consts::EXE_SUFFIX);
+                name
+            })
+    });
+    let source_key = if cfg!(target_os = "linux") && options.incremental {
+        incremental::source_key(file, &src)
+    } else {
+        None
+    };
+    let early = if let Some(key) = &source_key {
+        let opts = ["frontend", if options.no_gc { "no-gc" } else { "gc" }];
+        let entry = incremental::Snapshot::new(&path, key, release, &opts)?;
+        if entry.matches(&path) {
+            eprintln!("sem alterações, build reutilizado");
+            println!("{}", path.display());
+            return Ok(0);
+        }
+        Some(entry)
+    } else {
+        None
+    };
+    let mut program = analyze_at(&src, file.parent()).map_err(err)?;
+    if options.no_gc
+        && let Some(site) = program.gc_site
+    {
+        return Err(err(bfster::lexer::Token::new(site, " ")
+            .err("--no-gc proíbe operações e tipos gerenciados"))
+        .into());
+    }
+    if cmd == "expand" {
+        print!("{}", bfster::expand::listing(&src).map_err(err)?);
+        return Ok(0);
+    }
+    if cmd == "mir" {
+        print!("{}", bfster::mir::dump(&program).map_err(err)?);
+        return Ok(0);
+    }
+    if cmd == "check" {
+        println!("ok {}", file.display());
+        return Ok(0);
+    }
+    if release {
+        for f in &mut program.functions {
+            fold::optimize(&mut f.body)
+        }
+    }
+    let c = backend::emit(&program, &src, release);
+    if emit {
+        if output.is_some() {
+            return Err("use --emit-c sem -o".into());
+        }
+        print!("{c}");
+        return Ok(0);
+    }
+    let shared_matrix = release
+        && !options.stats
+        && (c.contains(include_str!("matrix.h")) || c.contains(include_str!("words.h")));
+    let c = if shared_matrix {
+        c.replacen(
+            include_str!("matrix.h"),
+            "void bf_matmul(Array,Array,Array,int,int,int,int);\nvoid bf_matmul_f64(Array,Array,Array,int,int,int,int);\n",
+            1,
+        ).replacen(include_str!("words.h"),"int32_t bf_text_words(const char*,int);\n",1)
+    } else {
+        c
+    };
+    let shared_gc = release && !options.stats && c.contains(include_str!("gc.h"));
+    let c = if shared_gc {
+        c.replacen(
+            include_str!("gc.h"),
+            include_str!(concat!(env!("OUT_DIR"), "/gc_api.h")),
+            1,
+        )
+    } else {
+        c
+    };
+    if path.extension().is_some_and(|s| s == "bfster") || path.is_dir() {
+        return Err("destino inválido para binário".into());
+    }
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    fs::create_dir_all(parent)?;
+    let mut flags = vec!["-pipe", "-std=c11", "-ffp-contract=off", "-x", "c"];
+    flags.extend(if release {
+        ["-O3", "-DNDEBUG"]
+    } else {
+        ["-O0", "-g"]
+    });
+    if options.stats {
+        flags.push("-DBF_STATS")
+    }
+    if c.contains("#include <pthread.h>") {
+        flags.push("-pthread")
+    }
+    // A source miss may still emit identical C (e.g. an unused helper).
+    let snapshot = if options.incremental {
+        let entry = incremental::Snapshot::new(&path, &c, release, &flags)?;
+        if entry.matches(&path) {
+            if let Some(source) = early
+                && incremental::source_key(file, &src) == source_key
+            {
+                source.save(&path)?;
+            }
+            eprintln!("sem alterações, build reutilizado");
+            println!("{}", path.display());
+            return Ok(0);
+        }
+        Some(entry)
+    } else {
+        None
+    };
+    let tmp = tempfile::tempdir_in(parent)?;
+    let bin = tmp
+        .path()
+        .join(format!("program{}", env::consts::EXE_SUFFIX));
+    let obj = tmp.path().join("gc.o");
+    if shared_gc {
+        fs::write(&obj, include_bytes!(concat!(env!("OUT_DIR"), "/gc.o")))?;
+    }
+    let matrix_obj = tmp.path().join("matrix.o");
+    if shared_matrix {
+        fs::write(
+            &matrix_obj,
+            include_bytes!(concat!(env!("OUT_DIR"), "/matrix.o")),
+        )?;
+    }
+    let mut child = cc()
+        .args(flags)
+        .args(["-", "-o"])
+        .arg(&bin)
+        .args(if shared_gc && !cfg!(target_os = "macos") {
+            vec!["-x", "none", "-Wl,--gc-sections"]
+        } else if shared_gc || shared_matrix {
+            vec!["-x", "none"]
+        } else {
+            vec![]
+        })
+        .args(shared_gc.then_some(&obj))
+        .args(shared_matrix.then_some(&matrix_obj))
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("falha ao iniciar backend C (CC): {e}"))?;
+    let written = child.stdin.take().unwrap().write_all(c.as_bytes());
+    if !child.wait()?.success() {
+        return Err("backend C falhou".into());
+    }
+    written?;
+    if cmd == "bench" {
+        return bench::run(&bin, file, &options.args, &options.bench);
+    }
+    if cmd == "run" {
+        let status = Command::new(&bin).args(&options.args).status()?;
+        return Ok(status.code().ok_or("programa interrompido por sinal")? as u8);
+    }
+    if let Some(entry) = snapshot {
+        entry.save(&bin)?;
+    }
+    if let Some(source) = early
+        && incremental::source_key(file, &src) == source_key
+    {
+        source.save(&bin)?;
+    }
+    fs::rename(bin, &path)?;
+    println!("{}", path.display());
+    Ok(0)
+}

@@ -1,0 +1,33 @@
+fn dot(a: &f64[], b: &f64[]): f64:
+    assert(@::count(a) == @::count(b))
+    mut v = 0.0
+    for i in 0..@::count(a):
+        v += a[i] * b[i]
+    ret v
+
+fn energy(a: &f64[]): f64:
+    ret signal::dot(a, a)
+
+fn scale(a: &mut f64[], factor: f64):
+    for i in 0..@::count(a):
+        a[i] *= factor
+
+fn smooth(a: &mut f64[], alpha: f64):
+    assert(alpha >= 0.0 && alpha <= 1.0)
+    for i in 1..@::count(a):
+        a[i] = alpha * a[i] + (1.0 - alpha) * a[i - 1]
+
+fn differences(a: &mut f64[]):
+    mut i = @::count(a)
+    while i > 1:
+        i -= 1
+        a[i] -= a[i - 1]
+
+fn convolve(a: &f64[], kernel: &f64[], out: &mut f64[]):
+    val k = @::count(kernel)
+    assert(k > 0 && @::count(a) >= k && @::count(out) == @::count(a) - k + 1)
+    for i in 0..@::count(out):
+        mut total = 0.0
+        for j in 0..k:
+            total += a[i + j] * kernel[k - 1 - j]
+        out[i] = total

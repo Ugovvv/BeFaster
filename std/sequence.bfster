@@ -1,0 +1,47 @@
+fn equal(a: &i32[], b: &i32[]): bool:
+    if @::count(a) != @::count(b):
+        ret false
+    for i in 0..@::count(a):
+        if a[i] != b[i]:
+            ret false
+    ret true
+
+fn copy(src: &i32[], dst: &mut i32[]):
+    assert(@::count(src) == @::count(dst))
+    for i in 0..@::count(src):
+        dst[i] = src[i]
+
+fn rotate_left(a: &mut i32[], distance: i32):
+    val n = @::count(a)
+    if n == 0:
+        ret
+    mut k = distance % n
+    if k < 0:
+        k += n
+    for i in 0..k / 2:
+        sequence::swap(a, i, k - 1 - i)
+    for i in 0..(n - k) / 2:
+        sequence::swap(a, k + i, n - 1 - i)
+    for i in 0..n / 2:
+        sequence::swap(a, i, n - 1 - i)
+
+fn swap(a: &mut i32[], i: i32, j: i32):
+    val tmp = a[i]
+    a[i] = a[j]
+    a[j] = tmp
+
+fn unique(a: &mut i32[]): i32:
+    mut n = 0
+    for i in 0..@::count(a):
+        if n == 0 || a[i] != a[n - 1]:
+            a[n] = a[i]
+            n += 1
+    ret n
+
+fn compact(a: &mut i32[], exclude: i32): i32:
+    mut n = 0
+    for i in 0..@::count(a):
+        if a[i] != exclude:
+            a[n] = a[i]
+            n += 1
+    ret n
