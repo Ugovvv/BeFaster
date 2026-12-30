@@ -37,10 +37,16 @@ static void *bf_worker(void *unused) {
     pthread_mutex_unlock(&pool.lock);
     return NULL;
 }
+static void bf_pool_shutdown(void);
 static int32_t bf_task_try_pool(int32_t n,int32_t *out) {
     if (n<1 || n>64 || (pool.count && pool.count!=n)) return 24;
     while (pool.count<n) {
-        if (pthread_create(&pool.workers[pool.count],NULL,bf_worker,NULL)) return 25;
+        if (pthread_create(&pool.workers[pool.count],NULL,bf_worker,NULL)) {
+            // No submissions are possible until this single producer returns.
+            // Reap any partial pool before allowing a retry at a different size.
+            bf_pool_shutdown();
+            return 25;
+        }
         ++pool.count;
     }
     *out=pool.count;
@@ -58,6 +64,8 @@ static void bf_pool_shutdown(void) {
     pthread_cond_broadcast(&pool.jobs);
     pthread_mutex_unlock(&pool.lock);
     for(int i=0;i<pool.count;i++) if (pthread_join(pool.workers[i],NULL)) fail(0,"falha ao encerrar pool");
+    pool.count=0;
+    pool.stop=false;
 }
 static Channel *bf_task_channel(int32_t n,int line) {
     if (n<1 || (size_t)n>(SIZE_MAX-sizeof(Channel))/sizeof(Job)) fail(line,"capacidade inválida");
