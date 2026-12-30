@@ -332,7 +332,7 @@ seed_write("seed_assert");
 continue;
 }
 __auto_type v_next=v_skip(v_s,v_i);
-if(v_library!=0&&v_next<v_n&&seed_byte(v_s,v_next)==40&&((v_library==1&&v_exported(v_word))||(v_library==2&&(v_same(v_word,"threshold")||v_same(v_word,"growth"))))){
+if(v_library!=0&&v_next<v_n&&seed_byte(v_s,v_next)==40&&((v_library==1&&v_exported(v_word))||(v_library==2&&(v_same(v_word,"threshold")||v_same(v_word,"growth")||v_same(v_word,"trim"))))){
 seed_write("bfcore_");
 seed_write(v_word);
 continue;

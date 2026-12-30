@@ -1,0 +1,31 @@
+fn fill(owner: Gc, n: i32): Weak:
+    for i in 0..n:
+        val child = @::gc(i)
+        @::link(owner, child)
+        val w = @::weak(child)
+        assert(@::alive(w))
+    val first = @::edge(owner, 0)
+    ret @::weak(first)
+
+fn main():
+    val owner = @::gc(0)
+    val baseline = @::gc_bytes()
+    val old = fill(owner, 512)
+    val reserved = @::weak_bytes()
+    assert(reserved > 0)
+    if true:
+        val pinned = @::upgrade(old)
+        @::clear_links(owner)
+        assert(@::collect_trim() == 511)
+        assert(@::weak_bytes() == reserved && @::alive(old))
+        assert(@::value(pinned) == 0)
+    assert(@::collect() == 1 && @::weak_bytes() == reserved)
+    assert(@::collect_trim() == 0)
+    assert(@::weak_bytes() == 0 && !@::alive(old))
+    assert(@::gc_bytes() == baseline)
+    for round in 0..8:
+        val current = fill(owner, 512)
+        assert(current != old && !@::alive(old) && @::alive(current))
+        @::clear_links(owner)
+        assert(@::collect_trim() == 512 && !@::alive(current))
+        assert(@::weak_bytes() == 0 && @::gc_bytes() == baseline)

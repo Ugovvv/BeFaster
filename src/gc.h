@@ -26,6 +26,7 @@ static inline uint64_t bf_weak(Node *node, int line) {
     return node->serial ? node->serial : bf_new_weak(node,line);
 }
 int32_t bf_collect(int line);
+int32_t bf_collect_trim(int line);
 Node *bf_gc(int32_t value, int line);
 Node *bf_adopt(char *s, int line);
 const char *bf_copy_text(Node *n, int line);
@@ -40,6 +41,7 @@ int32_t bf_live(int line);
 int64_t bf_collections(int line);
 int64_t bf_reclaimed(int line);
 int64_t bf_gc_bytes(int line);
+int64_t bf_weak_bytes(int line);
 bool bf_alive(uint64_t id, int line);
 Node *bf_upgrade(uint64_t id, int line);
 void bf_shutdown(void);
@@ -75,6 +77,10 @@ typedef struct {
 static WeakSlot *slots;
 static uint32_t slots_used, slots_cap, free_slot = UINT32_MAX;
 
+// Across a table reset, every fresh slot starts above all earlier
+// generations. On exhaustion keep the table and retire individual slots.
+static uint32_t slots_live, generation_floor, generation_high;
+int64_t bf_weak_bytes(int line) { return (int64_t)slots_cap * sizeof(WeakSlot); }
 uint64_t bf_new_weak(Node *node, int line) {
     uint32_t i;
     if (free_slot != UINT32_MAX) {
@@ -90,18 +96,25 @@ uint64_t bf_new_weak(Node *node, int line) {
             release(slots);
             slots = fresh;
             slots_cap = cap;
+#ifdef BF_STATS
+            uint64_t size = (uint64_t)bf_weak_bytes(line);
+            if (size > stats.peak_weak_bytes) stats.peak_weak_bytes = size;
+#endif
         }
         i = slots_used++;
-        slots[i].generation = 0;
+        slots[i].generation = generation_floor;
     }
     slots[i].node = node;
     node->serial = ((uint64_t)++slots[i].generation << 32) | i;
+    ++slots_live;
+    if (slots[i].generation > generation_high) generation_high = slots[i].generation;
     return node->serial;
 }
 static void expire(Node *node) {
     if (!node->serial) return;
     uint32_t i = (uint32_t)node->serial;
     slots[i].node = NULL;
+    --slots_live;
     if (slots[i].generation != UINT32_MAX) {
         slots[i].next = free_slot;
         free_slot = i;
@@ -111,7 +124,7 @@ static Node *resolve(uint64_t id) {
     uint32_t i = (uint32_t)id;
     return i < slots_used && slots[i].generation == id >> 32 ? slots[i].node : NULL;
 }
-int32_t bf_collect(int line) {
+static int32_t collect_impl(int line, bool trim) {
 #ifdef BF_STATS
     uint64_t started = bf_time_ns();
 #endif
@@ -130,6 +143,21 @@ int32_t bf_collect(int line) {
         Node *n = *slot;
         if (n->marked) {
             n->marked = false;
+            if (trim && bfcore_trim(n->cap,n->len)) {
+                size_t bytes = (size_t)n->cap * sizeof(Node *);
+                release(n->edges);
+                heap.bytes -= bytes;
+#ifdef BF_STATS
+                stats.trimmed_bytes += bytes;
+#endif
+#ifdef BF_GC_EXTERNAL_EDGES
+                n->edges = NULL;
+                n->cap = 0;
+#else
+                n->edges = n->small;
+                n->cap = 2;
+#endif
+            }
             slot = &n->next;
         } else {
             *slot = n->next;
@@ -145,6 +173,16 @@ int32_t bf_collect(int line) {
             --heap.count;
         }
     }
+    if (trim && generation_high != UINT32_MAX && bfcore_trim((int32_t)slots_cap,(int32_t)slots_live)) {
+#ifdef BF_STATS
+        stats.trimmed_bytes += bf_weak_bytes(line);
+#endif
+        release(slots);
+        slots = NULL;
+        slots_used = slots_cap = 0;
+        free_slot = UINT32_MAX;
+        generation_floor = generation_high;
+    }
 #ifdef BF_STATS
     ++stats.collections;
     stats.reclaimed += before - heap.count;
@@ -155,11 +193,15 @@ int32_t bf_collect(int line) {
     heap.byte_limit = bfcore_threshold(heap.bytes,65536);
 #ifdef BF_STATS
     uint64_t elapsed = bf_time_ns() - started;
+    stats.pause_total_ns += elapsed;
     pauses[(stats.collections - 1) % PAUSE_WINDOW] = elapsed;
     if (elapsed > pause_max) pause_max = elapsed;
 #endif
     return before - heap.count;
 }
+
+int32_t bf_collect(int line) { return collect_impl(line,false); }
+int32_t bf_collect_trim(int line) { return collect_impl(line,true); }
 
 Node *bf_gc(int32_t value, int line) {
     if (heap.count >= heap.threshold || heap.bytes >= heap.byte_limit) bf_collect(line);

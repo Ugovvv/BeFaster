@@ -20,3 +20,9 @@ return 9223372036854775807;
 }
 return v_live*2;
 }
+static int32_t bfcore_trim(int32_t v_capacity,int32_t v_used){
+if(v_capacity>=256&&v_used==0){
+return 1;
+}
+return 0;
+}

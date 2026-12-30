@@ -61,6 +61,7 @@ static uint64_t percentile(size_t n, size_t p) {
 }
 static struct {
     uint64_t allocs, drops, peak, live, copied, collections, reclaimed, peak_nodes;
+    uint64_t peak_weak_bytes, trimmed_bytes, pause_total_ns;
 } stats;
 static void *bf_alloc(size_t n) {
     if (n > SIZE_MAX - sizeof(max_align_t)) return NULL;
@@ -80,11 +81,14 @@ static void report_stats(void) {
         ",\"peak_bytes\":%" PRIu64 ",\"live_bytes\":%" PRIu64
         ",\"copied_bytes\":%" PRIu64 ",\"collections\":%" PRIu64
         ",\"reclaimed\":%" PRIu64 ",\"peak_nodes\":%" PRIu64
+        ",\"peak_weak_bytes\":%" PRIu64 ",\"trimmed_bytes\":%" PRIu64
+        ",\"pause_total_ns\":%" PRIu64
         ",\"pause_samples\":%zu,\"pause_p50_ns\":%" PRIu64
         ",\"pause_p95_ns\":%" PRIu64 ",\"pause_p99_ns\":%" PRIu64
         ",\"pause_max_ns\":%" PRIu64 "}\n",
         stats.allocs, stats.drops, stats.peak, stats.live, stats.copied,
-        stats.collections, stats.reclaimed, stats.peak_nodes, samples,
+        stats.collections, stats.reclaimed, stats.peak_nodes,
+        stats.peak_weak_bytes, stats.trimmed_bytes, stats.pause_total_ns, samples,
         percentile(samples,50), percentile(samples,95), percentile(samples,99), pause_max);
 }
 #else

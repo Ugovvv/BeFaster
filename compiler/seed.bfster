@@ -224,7 +224,7 @@ fn emit(s: &String, library: i32): i32 {
             if (same(&word, "cont")) { @::write("continue"); cont; }
             if (same(&word, "assert")) { @::write("seed_assert"); cont; }
             val next = skip(s, i);
-            if (library != 0 && next < n && @::byte(s, next) == 40 && ((library == 1 && exported(&word)) || (library == 2 && (same(&word, "threshold") || same(&word, "growth"))))) {
+            if (library != 0 && next < n && @::byte(s, next) == 40 && ((library == 1 && exported(&word)) || (library == 2 && (same(&word, "threshold") || same(&word, "growth") || same(&word, "trim"))))) {
                 @::write("bfcore_"); @::write(word); cont;
             }
             if (next < n && @::byte(s, next) == 91) {
