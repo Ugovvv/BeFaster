@@ -6,6 +6,18 @@ Esta é uma versão experimental. **Autocompilação parcial**, sem promessa de 
 
 A [beta2](BETA14_2.md) cobre recuperação de E/S e texto, liberação seletiva de capacidade pelo GC e nova tentativa após falha parcial na criação do pool. O [estudo de retenção](benchmarks/beta14_gc/README.md) mostra também o custo de reduzir buffers a cada coleta. Continuam pendentes controle de RSS, latência máxima, OOM generalizado, escrita atômica e autocompilação integral. As [propostas decorrentes da pesquisa](RESEARCH.md) têm critérios de teste para as próximas etapas.
 
+### Como interpretar a evidência da beta2
+
+- **Memória.** No [teste com 131.072 filhos por lote](benchmarks/beta14_gc/README.md), a redução final liberou os 3.203.160 bytes de capacidade auxiliar retidos. O pico instrumentado permaneceu em 13.689.000 bytes. RSS, fragmentação e páginas efetivamente devolvidas ao sistema ficaram fora da medição.
+- **Plataformas.** Houve execução local em Linux x86-64, Windows GNU via Wine e ARM64 emulado. Essas execuções não validam Windows nativo nem hardware ARM64 físico. Na consulta de 30/12/2026, a [CI da beta2](https://github.com/Ugovvv/BeFaster/actions/runs/52836452264) ainda estava na fila. O resultado de uma versão anterior não valida este commit.
+- **Testes.** Foram 134 testes em cada configuração local na entrega da beta2. As três configurações exercitam a mesma suíte. ASan, UBSan e TSan podem detectar defeitos nos caminhos exercitados, sem provar ausência de erros ou corridas em todos os caminhos.
+- **Equivalência.** Dos 625 programas confrontados com a beta1, 476 foram aceitos e 149 rejeitados por ambas. Houve comparação de saída em 313 execuções. A concordância de aceitação não estabelece equivalência de ASTs, mensagens e posições dos diagnósticos.
+- **Comparações externas.** A [pesquisa de Blood e Rattle](RESEARCH.md) reanalisa dados publicados pelos projetos. Não houve disputa direta com a BeFaster sob o mesmo protocolo.
+
+### Critérios da próxima prévia
+
+O [plano da beta3](BETA14_3.md) explicita a dependência entre equivalência do parser, MIR executável, validação diferencial, cache por função e seleção de testes. A referência da beta2 para edição de corpo é p95 de 159,794 ms. A meta proposta de menos de 100 ms permanece aberta.
+
 ## Mudanças verificáveis da 0.1.4-beta1
 
 - **Autocompilação.** A gramática de declarações, a ordenação de tipos por valor e parte da análise de empréstimos passaram para [BeFaster](compiler/core.bfster). O [guia da prévia](BETA14.md) lista as fronteiras com Rust e C e os comandos de reprodução.
