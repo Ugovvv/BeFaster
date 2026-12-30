@@ -20,6 +20,12 @@ cargo test --locked --test headers --test regions --test type_graph
 
 Veja o [roteiro de versões](ROADMAP.md), os [limites de memória](MEMORY_MODEL.md) e o [estudo de tempo e memória](benchmarks/beta14/README.md). Os ZIPs são produtos locais. Para construí-los, consulte [instalação e distribuição](INSTALL.md).
 
+### Comparação de builds limpos no Linux
+
+Na raiz do repositório, depois de `cargo build --locked --release` para obter as dependências, rode `python3 scripts/reproducible.py`. O [teste](scripts/reproducible.py) extrai o mesmo commit de HEAD em duas pastas temporárias, compila offline com caches de build separados e compara `bfster` e `bfup` byte a byte. Exibe o commit e os hashes SHA-256. Alterações locais ainda sem commit ficam fora do teste.
+
+A localização de `generated.rs` fica gravada no executável. Para comparar diretórios distintos, o teste normaliza o caminho de saída da geração com `--remap-path-prefix`. O teste vale para a mesma máquina, dependências e ferramentas. A compilação padrão e os ZIPs locais continuam usando os caminhos originais e podem ter hashes diferentes.
+
 ## Novidades da 0.1.3
 
 O [guia da versão](RELEASE13.md) apresenta leitura e escrita recuperáveis, transferência de String em variantes, empréstimo de campos, cancelamento, prazos, matrizes f64, pacotes offline e rollback. A [validação](VALIDATION13.md) registra os testes e as limitações do bootstrap. Linux e Windows têm pacotes locais. A autocompilação permanece parcial.
