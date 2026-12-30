@@ -1,8 +1,8 @@
-# Instalação da BeFaster 0.1.4-beta1
+# Instalação da BeFaster 0.1.4-beta2
 
 Extraia o ZIP inteiro. Mantenha `releases` ao lado do gerenciador. O `bfup` é um programa de terminal para x86-64. Não altera o PATH ou a instalação de `bfster` já existente. O comando `install` sem versão escolhe a versão deste pacote, inclusive se for beta.
 
-O arquivo opcional `befaster-0.1.4-beta1.vsix` contém a extensão para VS Code. Para instalá-la no editor, escolha “Install from VSIX” no menu das extensões e selecione esse arquivo. O VSIX usa a versão numérica 0.1.4 com a marca de pré-lançamento. A [documentação da beta1](BETA14.md) inclui exemplos e a reprodução do compilador mínimo a partir de C.
+O arquivo opcional `befaster-0.1.4-beta2.vsix` contém a extensão para VS Code. Para instalá-la no editor, escolha “Install from VSIX” no menu das extensões e selecione esse arquivo. O VSIX usa a versão numérica 0.1.4 com a marca de pré-lançamento. O [guia da beta2](BETA14_2.md) inclui exemplos e a reprodução do compilador mínimo a partir de C.
 
 ## Linux
 
@@ -20,7 +20,7 @@ chmod +x bfup
 ./bfup path
 ```
 
-O primeiro `run` encaminha os argumentos ao compilador. Para evitar a repetição, use `"$(./bfup path)" run examples/telemetry.bfster`. Se a 0.1.3 aparecer em `list`, use `./bfup install 0.1.3` e depois `./bfup rollback` para voltar à beta1. O comando `use` exige uma versão já instalada.
+O primeiro `run` encaminha os argumentos ao compilador. Para evitar a repetição, use `"$(./bfup path)" run examples/telemetry.bfster`. Se a 0.1.3 aparecer em `list`, use `./bfup install 0.1.3` e depois `./bfup rollback` para voltar à beta2. O comando `use` exige uma versão já instalada.
 
 ## Windows
 
@@ -45,4 +45,4 @@ A validação de Windows usa GNU x86-64. `check` e `std` funcionam sem GCC. Para
 - A pasta `BFUP_HOME` é opcional. O padrão é `.befaster` dentro da pasta pessoal (no Windows, `%USERPROFILE%\.befaster`). O arquivo `current` indica a versão em `versions/V/`. Para desinstalar, selecione outra versão e remova apenas o diretório da antiga.
 - `BFUP_SOURCE` aceita um diretório de releases ou uma URL HTTPS que aponte para sua raiz. O caminho acrescentado é `V/bfster-linux-x86_64` ou `V/bfster-windows-x86_64.exe`. Para HTTPS tenha `curl` ou `curl.exe` no PATH. Não há servidor público configurado. Distribua o conteúdo de `target/dist/releases/` sem renomeá-lo.
 - O gerenciador traz os hashes de `releases.json` incorporados na compilação. Um espelho não pode acrescentar versões por conta própria. Obtenha um gerenciador novo de fonte confiável para atualizar o catálogo. O hash verifica integridade e não autentica a origem do próprio gerenciador. Os arquivos `.sha256` externos acompanham os ZIPs e os gerenciadores avulsos.
-- Para reproduzir no projeto Linux com Rust, Cargo, GCC e `x86_64-w64-mingw32-gcc`, adicione o alvo com `rustup target add x86_64-pc-windows-gnu` e execute `python3 scripts/distribute.py target/previous/bfster`. Esse argumento opcional deve ser uma cópia confiável do binário Linux estável 0.1.1. Sem ele a 0.1.1 fica fora do catálogo. O script conserva os executáveis anteriores de 0.1.3 e 0.1.3-beta encontrados em target/dist/releases se seus hashes corresponderem aos de releases.json. O script regrava `releases.json` e empacota em `target/dist`. Execute `python3 scripts/test_bfup.py` para testar instalações, troca quando disponível, adulteração e HTTPS local com OpenSSL e curl.
+- Para reproduzir no projeto Linux com Rust, Cargo, GCC e `x86_64-w64-mingw32-gcc`, adicione o alvo com `rustup target add x86_64-pc-windows-gnu` e execute `python3 scripts/distribute.py target/previous/bfster`. Esse argumento opcional deve ser uma cópia confiável do binário Linux estável 0.1.1. Sem ele a 0.1.1 fica fora do catálogo. O script conserva os executáveis anteriores de 0.1.4-beta1, 0.1.3 e 0.1.3-beta encontrados em target/dist/releases se seus hashes corresponderem aos de releases.json. O script regrava `releases.json` e empacota em `target/dist`. Execute `python3 scripts/test_bfup.py` para testar instalações, troca quando disponível, adulteração e HTTPS local com OpenSSL e curl.

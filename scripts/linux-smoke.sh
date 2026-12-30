@@ -14,9 +14,10 @@ chmod +x bfup
 ./bfup install
 ./bfup verify
 [[ "$(./bfup run version)" == "bfster $version" ]]
-for src in tests/{patterns,recover,tasks,cancel,kernels,results13,regions}.bfster; do
+for src in tests/{patterns,recover,tasks,cancel,kernels,results13,regions,recovery14}.bfster; do
     ./bfup run run "$src" --release --no-gc --stats
 done
+./bfup run run tests/trim14.bfster --release --stats
 [[ "$(./bfup run run benchmarks/beta13/matrix.bfster --release -- 385)" == 342399750 ]]
 bash scripts/selfhost.sh --from-c
 echo 'fn answer():i32{ret 42}' >base.bfster

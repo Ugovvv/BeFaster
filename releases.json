@@ -13,5 +13,9 @@
   "0.1.4-beta1": {
     "bfster-linux-x86_64": "033f9977a37fefc42640146103cb62326ed0a3fd7f6a4e097ca1b1604b80d99e",
     "bfster-windows-x86_64.exe": "35a0140bbc85321b3a58abd6cb7dd5d56f9073b8d694713ce1aced3bd27faf64"
+  },
+  "0.1.4-beta2": {
+    "bfster-linux-x86_64": "946ac9aec98365409259ecd56ab4c91395ed75ac17c4b7b4775e0ce0f65259cd",
+    "bfster-windows-x86_64.exe": "3841d5f18be2fcfcb916c54780aec888e3a86bfa0de5b33fdc1a52886356d26a"
   }
 }

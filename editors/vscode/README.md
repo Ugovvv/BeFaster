@@ -1,4 +1,4 @@
-# BeFaster 0.1.1
+# BeFaster para VS Code
 
 Abra uma pasta confiável com um arquivo `.bfster`. Configure `befaster.compilerPath` com o caminho absoluto de `bfster` se necessário. Recarregue a janela após trocar de versão.
 

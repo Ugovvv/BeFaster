@@ -17,7 +17,7 @@ catalog = {}
 previous = Path("releases.json")
 if previous.is_file():
     pinned = json.loads(previous.read_text())
-    for prior in ("0.1.3-beta", "0.1.3"):
+    for prior in ("0.1.3-beta", "0.1.3", "0.1.4-beta1"):
         for platform, (_, ext, _) in platforms.items():
             name = f"bfster-{platform}{ext}"
             binary = dist / "releases" / prior / name
@@ -77,6 +77,9 @@ for platform, (folder, ext, flags) in platforms.items():
                      *Path("std").glob("*.*"), "MEMORY_MODEL.md", "TYPE_SYSTEM.md", "tests/stdlib.bfster", *Path("examples").glob("*.bfster"),
                      Path("tests/library12.bfster"),Path("tests/records.bfster"),Path("tests/graph.bfster"),
                      Path("tests/reduce.bfster"), *Path("compiler").glob("*.bfster"),
+                     "benchmarks/research/audit.py","benchmarks/research/summary.json","BETA14_2.md","RESEARCH.md","tests/recovery14.bfster","tests/trim14.bfster",
+                     "tests/text_model.py","tests/io_faults.c","tests/gc_retention.c","benchmarks/beta14_gc/README.md",
+                     "benchmarks/beta14_gc/results.json","benchmarks/beta14_gc/burst.bfster","benchmarks/beta14_gc/run.py",
                      "BETA14.md","ROADMAP.md","tests/regions.bfster","tests/regions.rs","tests/headers.rs","tests/type_graph.rs",
                      *Path("benchmarks/beta14").glob("*.*"), "RELEASE13.md","src/words.h","tests/cancel.bfster","tests/results13.bfster","tests/kernels.bfster",
                      "scripts/races.sh","scripts/platform13.sh","scripts/provenance.py","src/tasks.h",
