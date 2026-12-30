@@ -1,8 +1,17 @@
-# Maturidade da BeFaster 0.1.3
+# Maturidade da BeFaster 0.1.4-beta1
 
 Esta é uma versão experimental. **Autocompilação parcial**, sem promessa de estabilidade de ABI ou uso geral em produção. As áreas abaixo agrupam os critérios recebidos. Um recurso só conta como implementado no alcance descrito pela especificação e pelos testes. A lista de recursos de [Peter Chapin](https://www.pchapin.org/VTSU/cis-3030/checklist.html) orienta a separação entre linguagem e ambiente. As [orientações do WG23, itens 49–55](https://www.open-std.org/jtc1/sc22/wg23/docs/ISO-IECJTC1-SC22-WG23_N0727-language-designer-advice-after-meeting-49-20170127.pdf#page=6) motivam os controles de fluxo estruturado, acesso a parâmetros, duração de referências, assinaturas e falhas. Esta revisão não é uma certificação ISO.
 
-## Avanço desde a beta por frente
+## Mudanças verificáveis da 0.1.4-beta1
+
+- **Autocompilação.** A gramática de declarações, a ordenação de tipos por valor e parte da análise de empréstimos passaram para [BeFaster](compiler/core.bfster). O [guia da prévia](BETA14.md) lista as fronteiras com Rust e C e os comandos de reprodução.
+- **Memória.** São aceitos empréstimos de campos irmãos e de fatias com separação demonstrada. A suíte cobre 5.292 combinações de intervalos em três contextos e 512 grafos de tipos. Permanecem em aberto referências retornadas, movimentação parcial e provas sobre índices dinâmicos.
+- **Custo de análise.** Em [sete cargas com 21 amostras por versão](benchmarks/beta14/README.md), a maior aceleração observada foi de 9,90× na checagem de 4.096 empréstimos sequenciais. Houve aumento de 2,47% no tempo mediano de 2.000 funções e de 1,28% no núcleo. A análise de muitos aliases vivos ainda pode custar tempo quadrático. O build frio completo permanece uma questão separada.
+- **Distribuição.** A [CI da 0.1.3](https://github.com/Ugovvv/BeFaster/actions/runs/51609932030) passou em Linux, Windows e macOS. A beta1 acrescenta o exemplo de regiões aos três sistemas e cobre a reversão do catálogo local. A instalação nativa dos pacotes e a assinatura permanente ainda precisam de validação.
+
+O [roteiro da série](ROADMAP.md) distribui as demais frentes pelas próximas prévias. O histórico abaixo conserva os resultados e as pendências da época.
+
+## Histórico da 0.1.3
 
 As oito metas originais continuam no fim para preservar a base de comparação. As tarefas têm tamanhos diferentes e não tinham pesos ou custos estimados na beta. Os estados abaixo usam verificações de saída. O progresso de 60% em cada frente, a melhoria global de implementação de 2,5× e o ganho de 10× por área continuam sem comprovação.
 
@@ -25,13 +34,13 @@ O [relatório da validação](VALIDATION13.md) mostra 3,53× mais entradas difer
 |---|---|---|
 | Tipos | Genéricos explícitos, tipos aninhados, variantes com dados, Option e Result, match exaustivo | Inferência genérica, interfaces e restrições, aliases, tuplas, métodos, closures, funções como valores, guardas, cargas proprietárias compostas e compactação de variantes vazias |
 | Escopo | Módulos transitivos, detecção de ciclos e nomes ambíguos, pacotes locais por hash | Privacidade, exportação de tipos e genéricos, compilação separada por assinatura, registro remoto, SemVer e dependências simultâneas |
-| Memória | Move e destruição recursiva de registros proprietários, empréstimos com último uso, GC seletivo e Weak | Referências em estruturas, retornos com lifetimes, mutação parcial, modo sem alocação, arenas, alocadores e compartilhamento seguro entre threads |
+| Memória | Move e destruição recursiva de registros proprietários, empréstimos com último uso, campos escalares mutáveis, fatias disjuntas, GC seletivo e Weak | Referências em estruturas, retornos com lifetimes, movimentação parcial, modo sem alocação, arenas, alocadores e compartilhamento seguro entre threads |
 | Controle de fluxo | Laços, Push, match, assert e conversão decimal e propagação com try | Contratos, enum de erros padronizado e documentação das falhas em toda a biblioteca |
 | Concorrência | Reduções de intervalo, pool fixo, tarefas de CPU e canais limitados para i32 | Contrapressão configurável, canais tipados com vários produtores, async de E/S, detecção de corridas e prevenção de starvation |
 | Compilador | Bootstrap independente das unidades BeFaster do núcleo, MIR em grafo e geração C | Bootstrap integral sem Rust, emissor e runtime portáteis, compilação incremental por função, otimização interprocedural, perfil e depuração por fonte |
 | Biblioteca | Dez módulos, arquivos de texto e argumentos | Streams e binários, Unicode completo, coleções associativas, serialização, processos, rede, tempo e integração com bibliotecas especializadas |
 | Ferramentas | CLI, bfup, pacotes locais, lockfile, testes, formatador e LSP parcial | Chave permanente de publicação, modelos genéricos no LSP, preservação de genéricos em expand, depurador, formatador de projetos e revisão de APIs |
-| Portabilidade | Linux x86-64, Windows GNU cruzado e executado em Wine, CI configurada para Windows e macOS | Executar CI nativa em Windows e macOS, validar ARM64 físico, BSD, WebAssembly e sistemas embarcados |
+| Portabilidade | Linux x86-64, Windows GNU cruzado e executado em Wine, CI nativa em Windows e macOS | Testar instalação e atualização nativas, validar ARM64 físico, BSD, WebAssembly e sistemas embarcados |
 | Estabilidade | Testes locais em dois backends C e comparação entre versões | Política de mudanças, suíte independente, auditoria de segurança, múltiplas máquinas e manutenção de dependências |
 
 ### Riscos que merecem testes permanentes

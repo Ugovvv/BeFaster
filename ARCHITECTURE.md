@@ -1,4 +1,16 @@
-# Arquitetura 0.1.3
+# Arquitetura 0.1.4-beta1
+
+O [guia da beta1](BETA14.md) delimita a parte autocompilável. A tabela abaixo lista a responsabilidade de cada componente em conjunto com o núcleo nativo.
+
+## Fronteira do frontend
+
+O [adaptador de cabeçalhos](src/parser/headers.rs) envia ao núcleo uma sequência de classes de tokens encerrada com zero. A função `declaration` devolve a posição seguinte, o índice do resultado opcional e triplas de nome, início e fim de tipo. Os índices conservam a posição no arquivo original. O host ainda materializa a AST e analisa os corpos.
+
+O [adaptador de tipos](src/check/order.rs) associa nomes a índices. A fila de `type_order` consome cada dependência por valor uma vez. Cada nó tem quatro inteiros que representam largura expandida, filhos pendentes, primeira aresta para um pai e profundidade. Cada ocorrência de um campo contribui para a largura. Os limites são 64 níveis e 65.536 campos expandidos.
+
+O MIR representa uma região inteira ou desconhecida por zero, fatias por -1 seguido dos limites semiabertos e campos pela quantidade de índices seguida pelo caminho. O verificador de argumentos e o de fluxo usam `overlap`. O caminho de bloco único usa listas de empréstimos ativos por dono. O caminho geral e o comando mir preservam a análise de ponto fixo. O [oráculo de intervalos](tests/regions.rs) confere a mesma regra para argumentos, variáveis locais e controle de fluxo.
+
+## Componentes
 
 O binário Rust `bfster` e o servidor LSP usam a biblioteca do mesmo pacote Cargo. A extensão JavaScript é cliente externo. O frontend não depende de VS Code ou de um compilador C instalado para executar `check`.
 

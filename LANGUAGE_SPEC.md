@@ -1,4 +1,4 @@
-# BeFaster 0.1.3 — gramática implementada
+# BeFaster 0.1.4-beta1 — gramática implementada
 
 O arquivo de entrada UTF-8 tem uma única função `main` sem parâmetros. Identificadores usam letras ASCII, dígitos e sublinhado, sem dígito inicial. Palavras da gramática como `fn`, `ret` e `move` são reservadas. Comentários usam `//` ou `/* ... */` sem aninhamento. Texto usa aspas duplas e escapes JSON. NUL é rejeitado.
 
@@ -182,9 +182,9 @@ fn main():
         @::out(q.label, q.size)
 ```
 
-- O construtor posicional requer todos os campos na ordem declarada. Use `val`. A projeção tem a forma `nome.campo`. Campos aceitam i32, i64, f64, bool, str, String, enums e outros registros sem ciclos por valor.
+- O construtor posicional requer todos os campos na ordem declarada. Use `val` ou `mut` para registros locais. A projeção tem a forma `nome.campo`. Campos aceitam i32, i64, f64, bool, str, String, enums e outros registros sem ciclos por valor.
 - Atribuir o registro local a outra declaração transfere o valor inteiro, com ou sem `move` explícito. O verificador rejeita o uso posterior em qualquer caminho que possa ter feito a transferência.
-- Registros sem String podem ser passados e retornados por valor com cópia dos campos. Registros com String são locais, exigem anotação no construtor e cada String entra via `move`. A projeção de String é um empréstimo temporário. Para preservá-la, use `val copia = clone(q.label)`. A limpeza automática libera os campos em ordem inversa. O movimento e a limpeza propagam-se por campos aninhados. Não há mutação de campo ou extração parcial de proprietários.
+- Registros sem String podem ser passados e retornados por valor com cópia dos campos. Registros com String são locais, exigem anotação no construtor e cada String entra via `move`. A projeção de String é um empréstimo temporário. Para preservá-la, use `val copia = clone(q.label)`. A limpeza automática libera os campos em ordem inversa. O movimento e a limpeza propagam-se por campos aninhados. A extração parcial de proprietários é proibida. Em uma struct local declarada com `mut`, folhas i32, i64, bool e f64 aceitam atribuição e empréstimos exclusivos. Um campo String aceita apenas empréstimo compartilhado. Veja os [exemplos de caminhos aninhados e fatias disjuntas](BETA14.md).
 
 ## Módulos do usuário
 

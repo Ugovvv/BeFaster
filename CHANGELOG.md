@@ -1,5 +1,11 @@
 # Histórico
 
+## 0.1.4-beta1 — 2026-12-30
+
+- Cabeçalhos de funções, campos e variantes interpretados pelo núcleo BeFaster. Ordenação de tipos com diagnósticos distintos para ciclos, profundidade e tamanho.
+- Escrita de campos escalares, empréstimos de campos irmãos e fatias disjuntas. Verificação de empréstimos ativos por dono em blocos únicos.
+- Testes de truncamento, grafos e intervalos, [medições do frontend](benchmarks/beta14/README.md) e rollback entre beta1 e 0.1.3. [Guia e incompatibilidades](BETA14.md).
+
 ## 0.1.3 — 2026-12-24
 
 - Núcleo BeFaster com validação de escapes, montagem dos tokens, análise linear de movimentos e extração de assinaturas. Bootstraps de referência e de produção exercitam a mesma API.

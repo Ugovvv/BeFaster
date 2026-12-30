@@ -1,4 +1,4 @@
-# BeFaster 0.1.3
+# BeFaster 0.1.4-beta1
 
 Compilador nativo para Linux x86-64 e Windows x86-64 experimental. O frontend em BeFaster e Rust analisa cada arquivo `.bfster`, verifica tipos e escopos e gera uma representação intermediária tipada. O backend emite C e chama GCC ou Clang para otimização, geração de código e linkedição. O executável roda sem o compilador BeFaster.
 
@@ -6,7 +6,19 @@ Veja o [relatório interativo de desempenho](benchmarks/REPORT.html) ou os [resu
 
 ## Distribuição local
 
-A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o compilador do sistema. Extraia o ZIP de seu sistema em `target/dist` e rode `./bfup install` ou `.\bfup.exe install`. O [guia da biblioteca](std/README.md) cobre 52 funções em dez módulos. Experimente [telemetria](examples/telemetry.bfster). As medições desta versão estão na [cesta de aplicações](benchmarks/stable13/README.md) e a migração gradual para BeFaster em [ARCHITECTURE.md](ARCHITECTURE.md).
+A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o compilador do sistema. Extraia o ZIP de seu sistema em `target/dist` e rode `./bfup install` ou `.\bfup.exe install`. O [guia da biblioteca](std/README.md) cobre 52 funções em dez módulos. Experimente [telemetria](examples/telemetry.bfster). As medições desta prévia estão no [estudo do frontend](benchmarks/beta14/README.md) e a migração gradual para BeFaster em [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Prévia 0.1.4-beta1
+
+A [beta1](BETA14.md) permite editar campos escalares de registros locais e emprestar regiões comprovadamente separadas. O núcleo BeFaster agora interpreta cabeçalhos, ordena tipos por dependência e verifica empréstimos em blocos lineares. O compilador completo ainda usa Rust e C. A [versão final anterior](RELEASE13.md) é a 0.1.3.
+
+```sh
+cargo build --locked --release
+target/release/bfster run tests/regions.bfster --release --stats --no-gc
+cargo test --locked --test headers --test regions --test type_graph
+```
+
+Veja o [roteiro de versões](ROADMAP.md), os [limites de memória](MEMORY_MODEL.md) e o [estudo de tempo e memória](benchmarks/beta14/README.md). Os ZIPs são produtos locais. Para construí-los, consulte [instalação e distribuição](INSTALL.md).
 
 ## Novidades da 0.1.3
 

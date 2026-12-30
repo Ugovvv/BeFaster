@@ -94,3 +94,7 @@ Os dois ZIPs foram conferidos. No Linux, instalação local, troca, fetch sem at
 ## 24/12/2026 — 0.1.3
 
 Pacotes finais locais e VSIX sem marcador de pré-lançamento. [Guia](RELEASE13.md), [validação](VALIDATION13.md) e [balanço das oito metas](MATURITY.md). Migração da montagem de tokens e da validação de escapes, verificador linear de movimentos, Result com String, erros de E/S, cancelamento e cache transitivo. O teste de referência detectou a remoção de assemble pelo filtro de funções alcançáveis. O teste interno e o gerador foram corrigidos. Comparação de 625 programas e [cesta com quatro aplicações](benchmarks/stable13/README.md). O build sem alterações melhorou. O frio e a edição alcançável regrediram.
+
+## 30/12/2026 — 0.1.4-beta1
+
+O [guia da prévia](BETA14.md) reúne a migração da gramática de declarações e da ordenação de tipos, a análise de regiões e os limites do bootstrap. A revisão também recusa fatias sobre campos escalares. O [estudo do frontend](benchmarks/beta14/README.md) preserva as amostras e as regressões. Os pacotes incluem o [roteiro até a 0.1.4](ROADMAP.md) e o exemplo de empréstimos disjuntos.

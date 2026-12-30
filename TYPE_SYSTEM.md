@@ -22,7 +22,7 @@
 
 Inteiros sem contexto usam `i32`. A anotação, o parâmetro, o retorno ou o operando esquerdo podem contextualizar um literal como `i64`. Em `a + b`, o operando direito deve ter o tipo do esquerdo. Não há conversões implícitas entre variáveis. Literais fora da faixa são erros no frontend. Overflow de cálculo, divisão ou resto por zero e mínimo inteiro dividido por −1 terminam com código 101. A mesma regra vale para o resto do mínimo por −1.
 
-`val` é imutável e `mut` permite reatribuição no mesmo tipo. `const` exige literal ou expressão reduzível pelo [avaliador](OPTIMIZATION.md). Toda declaração requer inicialização. Há escopos léxicos por bloco, sombreamento interno e rejeição de redeclaração no mesmo escopo. Funções têm espaço de nomes próprio, parâmetros tipados imutáveis e admitem recursão.
+`val` é imutável. Em escalares, `mut` permite reatribuição no mesmo tipo. Em registros locais, `mut` permite editar folhas escalares e emprestá-las com exclusividade. A substituição do registro inteiro continua proibida. `const` exige literal ou expressão reduzível pelo [avaliador](OPTIMIZATION.md). Toda declaração requer inicialização. Há escopos léxicos por bloco, sombreamento interno e rejeição de redeclaração no mesmo escopo. Funções têm espaço de nomes próprio, parâmetros tipados imutáveis e admitem recursão.
 
 Sem anotação, o retorno é `void` exceto em `main`, onde é `i32` com zero implícito ao final. Retornos não vazios explícitos precisam cobrir todos os caminhos. A MIR distingue saídas alcançáveis, condições booleanas literais e laços sem saída. Não tenta provar condições aritméticas gerais.
 

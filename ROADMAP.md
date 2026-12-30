@@ -1,5 +1,25 @@
 # Marcos da BeFaster
 
+## Série 0.1.4
+
+A versão de trabalho é a [0.1.4-beta1](BETA14.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
+
+| Versão | Prioridade | Evidência exigida |
+|---|---|---|
+| 0.1.4-beta1 | Núcleo em BeFaster e segurança de memória | Gramática de declarações, ordem de tipos, projeções disjuntas e análise de blocos lineares. [Testes positivos e negativos](BETA14.md) e [sete cargas contra a 0.1.3](benchmarks/beta14/README.md). |
+| 0.1.4-beta2 | Confiabilidade do runtime | Distinguir erros recuperáveis de E/S e alocação dos casos fatais. Injetar falhas de leitura, escrita parcial e alocação. Conferir destruições, pausas e memória retida pelo GC com e sem pressão. |
+| 0.1.4-beta3 | Parser de corpos, ferramentas e compilação incremental | Migrar unidades da AST para BeFaster com equivalência de posições e diagnósticos. Revalidar LSP em módulos após edições. Medir cache frio, cache quente e alterações de corpo ou assinatura, separando análise, emissão, compilação C e link. |
+| 0.1.4-beta3.1 | Vetorização e matrizes | Comparar caminhos escalares e vetoriais com dimensões irregulares e caudas. Verificar limites de i32 e erro de f64. Isolar custo de empacotamento e comparar com BLAS no mesmo número de threads em x86 e ARM. |
+| 0.1.4-beta3.2 | Aplicações e concorrência | Medir aplicações completas de texto, grafos e serviços de longa duração. Exercitar saturação, cancelamento e encerramento. Relatar vazão, latências p95 e p99, memória e corridas. |
+| 0.1.4-beta4 | Portabilidade e distribuição | Em sistemas limpos, instalar, atualizar, recusar pacote adulterado e reverter versão. Distinguir execução nativa da emulação. Definir identidade de assinatura e verificar compatibilidade com versões anteriores. |
+| 0.1.4 | Revisão para a versão final | Repetir a matriz com os mesmos fontes dos artefatos, revisar regressões e incompatibilidades, testar o guia de migração e registrar limitações e pendências antes de publicar. |
+
+### Por que começar pelo frontend
+
+A separação de empréstimos determina quais programas são aceitos. Mover essa decisão para o núcleo exigiu oráculos independentes, inclusive para programas recusados. A migração dos corpos deve preservar esses contratos. A meta de autocompilação integral continua sendo reconstruir duas gerações do compilador completo sem Rust e comparar diagnósticos e resultados. O bootstrap do dialeto interno cobre apenas uma parte desse caminho.
+
+O lexer já trabalha sobre os bytes da entrada. Há também seleção de caminhos vetoriais em execução, alternativa escalar e [comparação com OpenBLAS](benchmarks/stable13/README.md). As próximas etapas devem medir os custos restantes em aplicações. Para a meta de +210% a +320% de vazão, os [critérios de maturidade](MATURITY.md) exigem 3,1× a 4,2× na cesta predefinida e repetição independente. Ganhos locais em `bfster check` só medem a evolução da checagem.
+
 ## 0.1.3
 
 Consulte o [guia da versão](RELEASE13.md), a [auditoria das oito frentes](MATURITY.md) e as [regressões de compilação e comparação de aplicações](benchmarks/stable13/README.md). A meta principal de autocompilação continua exigindo que duas gerações da CLI sejam construídas sem Rust.
