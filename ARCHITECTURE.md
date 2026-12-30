@@ -1,6 +1,10 @@
-# Arquitetura 0.1.4-beta1
+# Arquitetura 0.1.4-beta2
 
 O [guia da beta1](BETA14.md) delimita a parte autocompilável. A tabela abaixo lista a responsabilidade de cada componente em conjunto com o núcleo nativo.
+
+## Contratos do runtime
+
+A [política de retenção](compiler/policy.bfster) é compilada pelo seed. O coletor C só aplica essa política na coleta explícita com redução de capacidade. Os modos de código emitido e objeto compartilhado usam a mesma fonte. Os intrínsecos recuperáveis comunicam um código e um ponteiro de saída. O backend inicia a variante zerada e publica a carga de sucesso somente após a operação. A [beta2](BETA14_2.md) define os limites da recuperação.
 
 ## Fronteira do frontend
 

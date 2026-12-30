@@ -2,17 +2,19 @@
 
 ## Série 0.1.4
 
-A versão de trabalho é a [0.1.4-beta1](BETA14.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
+A versão de trabalho é a [0.1.4-beta2](BETA14_2.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
 
 | Versão | Prioridade | Evidência exigida |
 |---|---|---|
 | 0.1.4-beta1 | Núcleo em BeFaster e segurança de memória | Gramática de declarações, ordem de tipos, projeções disjuntas e análise de blocos lineares. [Testes positivos e negativos](BETA14.md) e [sete cargas contra a 0.1.3](benchmarks/beta14/README.md). |
-| 0.1.4-beta2 | Confiabilidade do runtime | Distinguir erros recuperáveis de E/S e alocação dos casos fatais. Injetar falhas de leitura, escrita parcial e alocação. Conferir destruições, pausas e memória retida pelo GC com e sem pressão. |
+| 0.1.4-beta2 | Confiabilidade do runtime | [Recuperação, limites e falhas injetadas](BETA14_2.md), nova tentativa de pool e [medições de capacidade e pausas](benchmarks/beta14_gc/README.md). |
 | 0.1.4-beta3 | Parser de corpos, ferramentas e compilação incremental | Migrar unidades da AST para BeFaster com equivalência de posições e diagnósticos. Revalidar LSP em módulos após edições. Medir cache frio, cache quente e alterações de corpo ou assinatura, separando análise, emissão, compilação C e link. |
 | 0.1.4-beta3.1 | Vetorização e matrizes | Comparar caminhos escalares e vetoriais com dimensões irregulares e caudas. Verificar limites de i32 e erro de f64. Isolar custo de empacotamento e comparar com BLAS no mesmo número de threads em x86 e ARM. |
 | 0.1.4-beta3.2 | Aplicações e concorrência | Medir aplicações completas de texto, grafos e serviços de longa duração. Exercitar saturação, cancelamento e encerramento. Relatar vazão, latências p95 e p99, memória e corridas. |
 | 0.1.4-beta4 | Portabilidade e distribuição | Em sistemas limpos, instalar, atualizar, recusar pacote adulterado e reverter versão. Distinguir execução nativa da emulação. Definir identidade de assinatura e verificar compatibilidade com versões anteriores. |
 | 0.1.4 | Revisão para a versão final | Repetir a matriz com os mesmos fontes dos artefatos, revisar regressões e incompatibilidades, testar o guia de migração e registrar limitações e pendências antes de publicar. |
+
+Veja os experimentos propostos a partir de [Blood e Rattle](RESEARCH.md).
 
 ### Por que começar pelo frontend
 

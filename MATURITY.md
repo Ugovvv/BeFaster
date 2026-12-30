@@ -1,6 +1,10 @@
-# Maturidade da BeFaster 0.1.4-beta1
+# Maturidade da BeFaster 0.1.4-beta2
 
 Esta é uma versão experimental. **Autocompilação parcial**, sem promessa de estabilidade de ABI ou uso geral em produção. As áreas abaixo agrupam os critérios recebidos. Um recurso só conta como implementado no alcance descrito pela especificação e pelos testes. A lista de recursos de [Peter Chapin](https://www.pchapin.org/VTSU/cis-3030/checklist.html) orienta a separação entre linguagem e ambiente. As [orientações do WG23, itens 49–55](https://www.open-std.org/jtc1/sc22/wg23/docs/ISO-IECJTC1-SC22-WG23_N0727-language-designer-advice-after-meeting-49-20170127.pdf#page=6) motivam os controles de fluxo estruturado, acesso a parâmetros, duração de referências, assinaturas e falhas. Esta revisão não é uma certificação ISO.
+
+## Mudanças verificáveis da 0.1.4-beta2
+
+A [beta2](BETA14_2.md) cobre recuperação de E/S e texto, liberação seletiva de capacidade pelo GC e nova tentativa após falha parcial na criação do pool. O [estudo de retenção](benchmarks/beta14_gc/README.md) mostra também o custo de reduzir buffers a cada coleta. Continuam pendentes controle de RSS, latência máxima, OOM generalizado, escrita atômica e autocompilação integral. As [propostas decorrentes da pesquisa](RESEARCH.md) têm critérios de teste para as próximas etapas.
 
 ## Mudanças verificáveis da 0.1.4-beta1
 

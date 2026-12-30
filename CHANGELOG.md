@@ -1,5 +1,11 @@
 # Histórico
 
+## 0.1.4-beta2 — 2026-12-30
+
+- [E/S e texto](BETA14_2.md) com try_read_limit, try_concat, try_substring e novos erros 17 e 18. Nova tentativa de pool após falha de criação parcial.
+- [GC](MEMORY_MODEL.md) com collect_trim, weak_bytes, contagem de bytes liberados por redução de capacidade e tempo acumulado de pausa.
+- [Teste das políticas](benchmarks/beta14_gc/README.md), [pesquisa de Blood e Rattle](RESEARCH.md), verificação dos pacotes e rollback para a beta1.
+
 ## 0.1.4-beta1 — 2026-12-30
 
 - Cabeçalhos de funções, campos e variantes interpretados pelo núcleo BeFaster. Ordenação de tipos com diagnósticos distintos para ciclos, profundidade e tamanho.

@@ -1,4 +1,4 @@
-# BeFaster 0.1.4-beta1 — gramática implementada
+# BeFaster 0.1.4-beta2 — gramática implementada
 
 O arquivo de entrada UTF-8 tem uma única função `main` sem parâmetros. Identificadores usam letras ASCII, dígitos e sublinhado, sem dígito inicial. Palavras da gramática como `fn`, `ret` e `move` são reservadas. Comentários usam `//` ou `/* ... */` sem aninhamento. Texto usa aspas duplas e escapes JSON. NUL é rejeitado.
 
@@ -132,6 +132,8 @@ Um `val` pode nomear um empréstimo de um proprietário direto. O último uso al
 | `@::has_text(a)`, `val s = @::copy_text(a)`, `val t = @::take_text(a)` | Consulta presença, copia ou retira a String. A retirada afeta todos os aliases. Cópia e retirada de texto ausente falham. |
 | `@::weak(a)`, `@::alive(w)`, `val a = @::upgrade(w)` | Produz Weak, testa existência ou cria raiz. A promoção falha se a coleta já removeu o nó. |
 | `@::collect()`, `@::live()` | Coleta e devolve o número removido ou consulta o número ainda alocado, em i32. |
+| `@::collect_trim()` | Coleta e libera grandes buffers vazios de arestas e a tabela fraca sem alvos quando possível. Retorna i32 de nós removidos. |
+| `@::weak_bytes()` | Capacidade em bytes da tabela de referências fracas, i64. |
 | `@::collections()`, `@::reclaimed()`, `@::gc_bytes()` | Contadores i64 de coletas, total removido e bytes gerenciados atuais. |
 
 Construtores de raízes e extrações de texto exigem inicializador direto de `val`. `Gc` pode ser parâmetro. `Weak` pode ser parâmetro e retorno. Ver [exemplos de memória](MEMORY_MODEL.md).
@@ -206,6 +208,8 @@ fn main():
 Compile com `bfster build main.bfster --release --incremental`. O conteúdo gerado para as funções alcançáveis participa da chave de reutilização. A flag exige o destino padrão.
 
 ## Arquivos, argumentos e texto
+
+`@::try_read_limit(path,n)`, `@::try_substring(s,inicio,fim)` e `@::try_concat(a,b)` retornam Result<String,i32>. Limite negativo ou excedido resulta em 17. Intervalo inválido de bytes ou corte de ponto de código resulta em 18. Ver [contratos e exemplos](BETA14_2.md).
 
 ```bfster
 fn main():

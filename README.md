@@ -1,4 +1,4 @@
-# BeFaster 0.1.4-beta1
+# BeFaster 0.1.4-beta2
 
 Compilador nativo para Linux x86-64 e Windows x86-64 experimental. O frontend em BeFaster e Rust analisa cada arquivo `.bfster`, verifica tipos e escopos e gera uma representação intermediária tipada. O backend emite C e chama GCC ou Clang para otimização, geração de código e linkedição. O executável roda sem o compilador BeFaster.
 
@@ -6,7 +6,22 @@ Veja o [relatório interativo de desempenho](benchmarks/REPORT.html) ou os [resu
 
 ## Distribuição local
 
-A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o compilador do sistema. Extraia o ZIP de seu sistema em `target/dist` e rode `./bfup install` ou `.\bfup.exe install`. O [guia da biblioteca](std/README.md) cobre 52 funções em dez módulos. Experimente [telemetria](examples/telemetry.bfster). As medições desta prévia estão no [estudo do frontend](benchmarks/beta14/README.md) e a migração gradual para BeFaster em [ARCHITECTURE.md](ARCHITECTURE.md).
+A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o compilador do sistema. Extraia o ZIP de seu sistema em `target/dist` e rode `./bfup install` ou `.\bfup.exe install`. O [guia da biblioteca](std/README.md) cobre 52 funções em dez módulos. Experimente [telemetria](examples/telemetry.bfster). As medições desta prévia estão no [estudo do GC](benchmarks/beta14_gc/README.md) e a migração gradual para BeFaster em [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Prévia 0.1.4-beta2
+
+O [guia da beta2](BETA14_2.md) cobre a leitura com orçamento em bytes, a recuperação de erros em texto, a inicialização do pool e a liberação opcional da capacidade do grafo. A [medição de memória e pausas](benchmarks/beta14_gc/README.md) mostra o custo de cada política. A [pesquisa de Blood e Rattle](RESEARCH.md) separa resultados publicados e propostas para as próximas versões.
+
+```sh
+cargo build --locked --release
+target/release/bfster run tests/recovery14.bfster --release --no-gc --stats
+target/release/bfster run tests/trim14.bfster --release --stats
+cargo test --locked --test native beta2
+```
+
+### Teste de texto da beta2
+
+Depois de compilar o bfster em release, rode `python3 tests/text_model.py` na raiz. O [modelo independente](tests/text_model.py) usa a codificação UTF-8 do Python para prever os limites de cada ponto de código e a aceitação de arquivos binários como texto. A semente 1402 reproduz 24.104 intervalos e 919 leituras por perfil. Cada execução exige igualdade entre alocações e destruições e zero bytes vivos no final.
 
 ## Prévia 0.1.4-beta1
 
@@ -152,7 +167,7 @@ bfster test
 | `bfster doctor`, `bfster version` | Testa compilação e execução local ou exibe a versão. |
 | `bfster lsp` | Serve o protocolo LSP por entrada e saída padrão. |
 
-`build`, `run` e `test` aceitam `--release`. A entrada padrão de `build`, `run`, `check` e `fmt` é `src/main.bfster`. Cada programa ocupa um único arquivo.
+`build`, `run` e `test` aceitam `--release`. A entrada padrão de `build`, `run`, `check` e `fmt` é `src/main.bfster`. A entrada pode importar módulos transitivos e pacotes locais.
 
 ### VS Code
 
@@ -162,7 +177,7 @@ Para empacotar e instalar a extensão localmente, use Node 22 e npm na raiz dest
 cd editors/vscode
 npm ci
 npm run package
-code --install-extension "$PWD/befaster-0.1.1.vsix" --force
+code --install-extension "$PWD/befaster-0.1.4-beta2.vsix" --force
 ```
 
 A extensão usa o emblema B com setas. Para configurar o ícone dos arquivos no Material Icon Theme, siga as [instruções do editor](editors/vscode/README.md).

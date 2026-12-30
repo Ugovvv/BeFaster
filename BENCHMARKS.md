@@ -1,5 +1,7 @@
 # Desempenho da BeFaster
 
+O [estudo da 0.1.4-beta2](benchmarks/beta14_gc/README.md) mede 12 cenários de coleta, tempo de processo, retenção e pausas. O [levantamento externo](RESEARCH.md) analisa resultados publicados por Blood e Rattle.
+
 O [estudo da 0.1.4-beta1](benchmarks/beta14/README.md) mede a checagem de fontes em sete cargas contra a 0.1.3. O maior ganho observado foi 9,90× em 4.096 empréstimos sequenciais. A mediana subiu 2,47% no teste de 2.000 funções. A comparação de aplicações abaixo pertence à versão anterior.
 
 A [avaliação da 0.1.3](benchmarks/stable13/README.md) cobre quatro aplicações, custos de compilação, RSS, latências de cauda, matriz f64 contra OpenBLAS e processamento em lotes. Os dados brutos incluem a primeira coleta e a coleta final.

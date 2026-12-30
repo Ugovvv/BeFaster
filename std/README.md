@@ -88,3 +88,5 @@ As operações que violam pré-condições verificadas ou excedem a faixa de int
 Use `matrix::multiply_f64(&a, &b, &mut c, m, k, n)` para multiplicar matrizes f64 contíguas em ordem de linhas. Os comprimentos devem ser m×k, k×n e m×n. A saída é sobrescrita. Com k zero, a saída é preenchida com zeros. O [teste de referência](../tests/kernels.bfster) cobre também i32.
 
 Consulte [recuperação de falhas e canais](../RELEASE13.md) para as operações try_read_file, try_write_file, try_append_file, try_clone, try_pool, receive e cancel. Elas são intrínsecos e usam o prefixo `@::`.
+
+A [beta2](../BETA14_2.md) acrescenta os intrínsecos `@::try_read_limit`, `@::try_concat` e `@::try_substring` com Result<String,i32>. Para grafos, use `@::collect_trim()` e `@::weak_bytes()`.

@@ -98,3 +98,7 @@ Pacotes finais locais e VSIX sem marcador de pré-lançamento. [Guia](RELEASE13.
 ## 30/12/2026 — 0.1.4-beta1
 
 O [guia da prévia](BETA14.md) reúne a migração da gramática de declarações e da ordenação de tipos, a análise de regiões e os limites do bootstrap. A revisão também recusa fatias sobre campos escalares. O [estudo do frontend](benchmarks/beta14/README.md) preserva as amostras e as regressões. Os pacotes incluem o [roteiro até a 0.1.4](ROADMAP.md) e o exemplo de empréstimos disjuntos.
+
+## 30/12/2026 — 0.1.4-beta2
+
+A [pesquisa](RESEARCH.md) orientou o protocolo de medição e o tratamento das fronteiras entre componentes. O primeiro protótipo devolvia capacidade em toda coleta. O [estudo com rajadas](benchmarks/beta14_gc/README.md) motivou separar collect_trim de collect. A [prévia](BETA14_2.md) também trata falhas parciais do pool e de escrita.
