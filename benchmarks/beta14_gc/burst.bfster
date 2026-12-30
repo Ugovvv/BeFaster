@@ -1,0 +1,21 @@
+fn batch(owner: Gc, n: i32, trim: bool):
+    for i in 0..n:
+        val child = @::gc(i)
+        @::link(owner, child)
+        val id = @::weak(child)
+        assert(@::alive(id))
+    assert(@::edges(owner) == n)
+    @::clear_links(owner)
+    if trim:
+        assert(@::collect_trim() == n)
+    else:
+        assert(@::collect() == n)
+
+fn main():
+    val owner = @::gc(1)
+    val n = @::arg(0, 8192)
+    val rounds = @::arg(1, 32)
+    for i in 0..rounds:
+        batch(owner, n, i == rounds - 1)
+    assert(@::live() == 1)
+    @::out(@::reclaimed(), @::gc_bytes())
