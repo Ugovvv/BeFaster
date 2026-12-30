@@ -12,15 +12,20 @@ platforms = {"linux-x86_64": (Path("target/release"), "", []),
              "windows-x86_64": (Path("target/x86_64-pc-windows-gnu/release"), ".exe",
                                 ["--target", "x86_64-pc-windows-gnu"])}
 catalog = {}
-# Preserve beta builds only when their digest matches the archived catalog.
-previous = Path("target/beta13/releases.json")
+# Reuse only local, hash-pinned releases. Never silently replace an
+# older executable with the current build under its historical version.
+previous = Path("releases.json")
 if previous.is_file():
-    for name, digest_hex in json.loads(previous.read_text())["0.1.3-beta"].items():
-        binary = dist/"releases"/"0.1.3-beta"/name
-        if name in ("bfster-linux-x86_64","bfster-windows-x86_64.exe") and binary.is_file():
-            if hashlib.sha256(binary.read_bytes()).hexdigest()!=digest_hex:
-                sys.exit(f"beta alterada: {name}")
-            catalog.setdefault("0.1.3-beta",{})[name]=digest_hex
+    pinned = json.loads(previous.read_text())
+    for prior in ("0.1.3-beta", "0.1.3"):
+        for platform, (_, ext, _) in platforms.items():
+            name = f"bfster-{platform}{ext}"
+            binary = dist / "releases" / prior / name
+            expected = pinned.get(prior, {}).get(name)
+            if expected and binary.is_file():
+                if hashlib.sha256(binary.read_bytes()).hexdigest() != expected:
+                    sys.exit(f"versão anterior alterada: {binary}")
+                catalog.setdefault(prior, {})[name] = expected
 
 
 def digest(path):
@@ -72,7 +77,8 @@ for platform, (folder, ext, flags) in platforms.items():
                      *Path("std").glob("*.*"), "MEMORY_MODEL.md", "TYPE_SYSTEM.md", "tests/stdlib.bfster", *Path("examples").glob("*.bfster"),
                      Path("tests/library12.bfster"),Path("tests/records.bfster"),Path("tests/graph.bfster"),
                      Path("tests/reduce.bfster"), *Path("compiler").glob("*.bfster"),
-                     "RELEASE13.md","src/words.h","tests/cancel.bfster","tests/results13.bfster","tests/kernels.bfster",
+                     "BETA14.md","ROADMAP.md","tests/regions.bfster","tests/regions.rs","tests/headers.rs","tests/type_graph.rs",
+                     *Path("benchmarks/beta14").glob("*.*"), "RELEASE13.md","src/words.h","tests/cancel.bfster","tests/results13.bfster","tests/kernels.bfster",
                      "scripts/races.sh","scripts/platform13.sh","scripts/provenance.py","src/tasks.h",
                      "tests/runtime_faults.c","tests/properties.rs","tests/native/stable.rs","tests/differential.py", *Path("benchmarks/stable13").glob("*.*"),
                      "benchmarks/architecture/primes.cpp","benchmarks/architecture/primes.rs", *Path("benchmarks/architecture").glob("*.bfster"),

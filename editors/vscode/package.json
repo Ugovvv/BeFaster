@@ -1,12 +1,12 @@
 {
   "name": "befaster",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Suporte a BeFaster com bfster e LSP",
   "main": "./out/extension.js",
   "scripts": {
     "build": "esbuild extension.js --bundle --platform=node --external:vscode --outfile=out/extension.js",
     "vscode:prepublish": "npm run build",
-    "package": "vsce package --out befaster-0.1.3.vsix --no-dependencies --allow-missing-repository",
+    "package": "vsce package --pre-release --out befaster-0.1.4-beta1.vsix --no-dependencies --allow-missing-repository",
     "test": "npm run build && bash test.sh"
   },
   "keywords": [],

@@ -24,7 +24,7 @@ for platform,ext in (("linux",""),("windows",".exe")):
                 continue
             assert bundle.read(name)==Path(name).read_bytes(),name
         assert bundle.read("bfup"+ext)==tool.read_bytes()
-        for name in ["compiler/seed.c","compiler/seed.bfster","BETA13.md","CHANGELOG.md",
+        for name in ["BETA14.md","ROADMAP.md","tests/regions.bfster","compiler/seed.c","compiler/seed.bfster","BETA13.md","CHANGELOG.md",
                      "RELEASE13.md","src/words.h","tests/cancel.bfster","VALIDATION13.md","tests/recover.bfster","benchmarks/beta13/README.md",
                      "LANGUAGE_SPEC.md"]:
             assert bundle.read(name)==Path(name).read_bytes(),name
