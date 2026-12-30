@@ -552,3 +552,6 @@ mod architecture;
 mod beta13;
 #[path = "native/stable.rs"]
 mod stable;
+
+#[path = "native/beta2.rs"]
+mod beta2;
