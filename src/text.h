@@ -22,15 +22,23 @@ static bool bf_text_ends(const char *s, const char *part, int line) {
     size_t n=strlen(s), m=strlen(part);
     return m<=n && !memcmp(s+(n-m),part,m);
 }
-static char *bf_text_concat(const char *a, const char *b, int line) {
+// Result operations commit the output only after all fallible work succeeds.
+static int32_t bf_text_try_concat(const char *a,const char *b,char **out) {
     size_t n=strlen(a), m=strlen(b);
-    if (n >= SIZE_MAX-m) fail(line,"texto longo demais");
+    if (n>INT32_MAX || m>INT32_MAX-n) return 12;
     char *s=bf_alloc(n+m+1);
-    if (!s) fail(line,"memória insuficiente");
+    if (!s) return 15;
     EVENT("ALLOC",s);
     COPIED(n+m+1);
     memcpy(s,a,n);
     memcpy(s+n,b,m+1);
+    *out=s;
+    return 0;
+}
+static char *bf_text_concat(const char *a,const char *b,int line) {
+    char *s=NULL;
+    int32_t err=bf_text_try_concat(a,b,&s);
+    if (err) fail(line,err==15 ? "memória insuficiente" : "texto longo demais");
     return s;
 }
 
@@ -65,12 +73,15 @@ static char *bf_text_argument(int32_t i,const char *fallback,int line) {
     return copy_text(s,line);
 }
 // Stable error numbers; errno values are platform-specific.
-static int32_t bf_text_try_read(const char *path,char **out) {
+static int32_t bf_text_try_read_limit(const char *path,int32_t limit,char **out) {
+    if(limit<0)return 17;
     FILE *f=fopen(path,"rb");
     if(!f) return errno==ENOENT ? 10 : 11;
     if(fseek(f,0,SEEK_END)){fclose(f);return 12;}
     long n=ftell(f);
-    if(n<0 || n>INT32_MAX || fseek(f,0,SEEK_SET)){fclose(f);return 12;}
+    if(n<0 || n>INT32_MAX){fclose(f);return 12;}
+    if(n>limit){fclose(f);return 17;}
+    if(fseek(f,0,SEEK_SET)){fclose(f);return 12;}
     char *s=bf_alloc((size_t)n+1);
     if(!s){fclose(f);return 15;}
     EVENT("ALLOC",s);
@@ -82,8 +93,12 @@ static int32_t bf_text_try_read(const char *path,char **out) {
     *out=s;
     return 0;
 }
+static int32_t bf_text_try_read(const char *path,char **out) {
+    return bf_text_try_read_limit(path,INT32_MAX,out);
+}
 static int32_t bf_text_try_clone(const char *src,char **out) {
     size_t n=strlen(src)+1;
+    if(n-1>INT32_MAX)return 12;
     char *s=bf_alloc(n);
     if(!s)return 15;
     EVENT("ALLOC",s);
@@ -96,8 +111,15 @@ static int32_t bf_text_try_save(const char *path,const char *s,const char *mode,
     if(n>INT32_MAX)return 12;
     FILE *f=fopen(path,mode);
     if(!f)return 11;
-    size_t written=fwrite(s,1,n,f);
-    if(fclose(f) || written!=n)return 16;
+    // Resume only a progressing short transfer without an error indicator.
+    // An error can leave a prefix on disk. Never retry the whole append.
+    size_t written=0;
+    while(written<n) {
+        size_t part=fwrite(s+written,1,n-written,f);
+        if(!part || ferror(f)){fclose(f);return 16;}
+        written+=part;
+    }
+    if(fclose(f))return 16;
     *out=(int32_t)n;
     return 0;
 }
@@ -115,25 +137,31 @@ static char *bf_text_read(const char *path,int line){
     if(err)fail(line,"erro de leitura ou UTF-8 inválido");
     return data;
 }
-static bool bf_save(const char *path,const char *s,const char *mode) {
-    FILE *f=fopen(path,mode);
-    if (!f) return false;
-    size_t n=strlen(s);
-    bool ok=fwrite(s,1,n,f)==n;
-    return fclose(f)==0 && ok;
+static bool bf_text_write(const char *path,const char *s,int line) {
+    int32_t out;
+    return bf_text_try_write(path,s,&out)==0;
 }
-static bool bf_text_write(const char *path,const char *s,int line) { return bf_save(path,s,"wb"); }
-static bool bf_text_append(const char *path,const char *s,int line) { return bf_save(path,s,"ab"); }
-static char *bf_text_substring(const char *s,int32_t start,int32_t end,int line) {
-    if (start<0 || start>end || end>bf_text_bytes(s,line) ||
-        (s[start]&192)==128 || (s[end]&192)==128) fail(line,"fatia UTF-8 inválida");
+static bool bf_text_append(const char *path,const char *s,int line) {
+    int32_t out;
+    return bf_text_try_append(path,s,&out)==0;
+}
+static int32_t bf_text_try_substring(const char *s,int32_t start,int32_t end,char **out) {
+    if (start<0 || start>end || (size_t)end>strlen(s) ||
+        (s[start]&192)==128 || (s[end]&192)==128) return 18;
     size_t n=(size_t)(end-start);
     char *p=bf_alloc(n+1);
-    if (!p) fail(line,"memória insuficiente");
+    if (!p) return 15;
     EVENT("ALLOC",p);
     memcpy(p,s+start,n);
     COPIED(n);
     p[n]=0;
+    *out=p;
+    return 0;
+}
+static char *bf_text_substring(const char *s,int32_t start,int32_t end,int line) {
+    char *p=NULL;
+    int32_t err=bf_text_try_substring(s,start,end,&p);
+    if (err) fail(line,err==15 ? "memória insuficiente" : "fatia UTF-8 inválida");
     return p;
 }
 static inline unsigned bf_is_word(unsigned char c) {

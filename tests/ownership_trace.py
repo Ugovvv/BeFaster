@@ -8,7 +8,7 @@ with tempfile.TemporaryDirectory() as directory:
     exe = Path(directory) / "trace"
     for name, expected in [("lifetime", 2000), ("branches", 9), ("arrays", 4),
                            ("cycles", 2), ("hybrid", 4), ("gc_paths", 102), ("gc_stress", 20001),
-                           ("views", 4), ("growth", 14), ("patterns", 1), ("recover", 40), ("tasks", 2), ("results13", 4), ("cancel", 2), ("regions", 3)]:
+                           ("views", 4), ("growth", 14), ("patterns", 1), ("recover", 40), ("tasks", 2), ("results13", 4), ("cancel", 2), ("regions", 3), ("recovery14", 19)]:
         for flags in ([], ["--release"]):
             code = subprocess.check_output(["target/release/bfster", "build", "--emit-c",
                                             "tests/" + name + ".bfster", *flags])

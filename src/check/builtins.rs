@@ -133,6 +133,21 @@ impl Checker {
         use Type::*;
         let (name, params, ty): (&'static str, &[Type], Type) = match t.text.as_str() {
             "@::try_read_file" => ("text_try_read", &[Str], self.named["Result<String,i32>"]),
+            "@::try_read_limit" => (
+                "text_try_read_limit",
+                &[Str, I32],
+                self.named["Result<String,i32>"],
+            ),
+            "@::try_concat" => (
+                "text_try_concat",
+                &[Str, Str],
+                self.named["Result<String,i32>"],
+            ),
+            "@::try_substring" => (
+                "text_try_substring",
+                &[Str, I32, I32],
+                self.named["Result<String,i32>"],
+            ),
             "@::try_clone" => ("text_try_clone", &[Str], self.named["Result<String,i32>"]),
             "@::try_write_file" => ("text_try_write", &[Str, Str], self.named["Result<i32,i32>"]),
             "@::try_append_file" => (

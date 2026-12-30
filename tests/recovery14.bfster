@@ -1,0 +1,26 @@
+fn excerpt(s: str, start: i32, end: i32): Result<String,i32>:
+    val prefix = try @::try_clone(">")
+    val part = try @::try_substring(s, start, end)
+    val label = try @::try_concat(prefix, part)
+    ret Result<String,i32>::Ok(move label)
+
+fn main():
+    val good = excerpt("aç🙂", 1, 7)
+    match good:
+        Ok(text):
+            assert(@::starts_with(text, ">ç🙂") && @::bytes(text) == 7)
+        _:
+            assert(false)
+    for i in 0..8:
+        val cut = excerpt("aç🙂", i, i)
+        match cut:
+            Err(code):
+                assert(code == 18 && (i == 2 || (i > 3 && i < 7)))
+            Ok(empty):
+                assert(@::bytes(empty) == 1 && @::starts_with(empty, ">") && (i == 0 || i == 1 || i == 3 || i == 7))
+    val invalid = @::try_read_limit("unused", -1)
+    match invalid:
+        Err(code):
+            assert(code == 17)
+        _:
+            assert(false)

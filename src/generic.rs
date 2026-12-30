@@ -97,7 +97,9 @@ pub fn specialize(tokens: Vec<Token>) -> Result<Vec<Token>> {
         }
         let t = &w[2];
         let payload = match t.text.as_str() {
-            "try_read_file" | "try_clone" => "String",
+            "try_read_file" | "try_read_limit" | "try_concat" | "try_substring" | "try_clone" => {
+                "String"
+            }
             "parse_i32" | "try_write_file" | "try_append_file" | "receive" | "try_pool" => "i32",
             _ => continue,
         };
