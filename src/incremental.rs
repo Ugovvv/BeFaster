@@ -107,6 +107,10 @@ impl Snapshot {
             .join(output.file_name().unwrap());
         Ok(Self { file, key })
     }
+    pub fn fingerprint(&self) -> String {
+        use sha2::{Digest, Sha256};
+        format!("{:x}", Sha256::digest(&self.key))
+    }
     pub fn matches(&self, output: &Path) -> bool {
         #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;

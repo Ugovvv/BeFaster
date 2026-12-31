@@ -1,0 +1,115 @@
+#![cfg(target_os = "linux")]
+use std::{fs, path::Path, process::Command};
+
+fn run(dir: &Path, args: &[&str], code: i32, contains: &str) -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_bfster"))
+        .current_dir(dir)
+        .env("BF_LIB_DIR", dir.join("lib"))
+        .args(["test", "tests"])
+        .args(args)
+        .output()
+        .unwrap();
+    let log = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(out.status.code(), Some(code), "{log}");
+    assert!(log.contains(contains), "{log}");
+    log
+}
+
+fn project(dir: &Path) {
+    fs::create_dir(dir.join("lib")).unwrap();
+    fs::create_dir(dir.join("tests")).unwrap();
+    fs::write(
+        dir.join("lib/b.bfster"),
+        "use local::c\nfn get():i32{ret c::get()}",
+    )
+    .unwrap();
+    fs::write(dir.join("lib/c.bfster"), "fn get():i32{ret 1}").unwrap();
+    fs::write(
+        dir.join("tests/a.bfster"),
+        "use lib::b\nfn main(){assert(b::get()==1)}",
+    )
+    .unwrap();
+    fs::write(dir.join("tests/other.bfster"), "fn main(){assert(true)}").unwrap();
+}
+
+#[test]
+fn transitive_and_direct_failures_agree_with_an_isolated_full_run() {
+    let audit = tempfile::tempdir().unwrap();
+    let selected = tempfile::tempdir().unwrap();
+    let full = tempfile::tempdir().unwrap();
+    for dir in [&audit, &selected, &full] {
+        project(dir.path());
+    }
+    run(audit.path(), &["--audit-selection"], 0, "2 executado(s)");
+    run(selected.path(), &["--affected"], 0, "2 executado(s)");
+    run(audit.path(), &["--audit-selection"], 0, "seria pulado");
+    run(
+        selected.path(),
+        &["--affected"],
+        0,
+        "0 executado(s), 2 pulado(s)",
+    );
+    for (path, src) in [
+        ("lib/c.bfster", "fn get():i32{ret 2}"),
+        ("tests/other.bfster", "fn main(){assert(false)}"),
+    ] {
+        for dir in [&audit, &selected, &full] {
+            fs::write(dir.path().join(path), src).unwrap();
+        }
+        let change = if path.starts_with("lib") {
+            "tests/a.bfster"
+        } else {
+            "tests/other.bfster"
+        };
+        for (dir, args, summary) in [
+            (
+                &audit,
+                &["--audit-selection"][..],
+                "2 executado(s), 0 pulado(s), 1 falha(s)",
+            ),
+            (
+                &selected,
+                &["--affected"][..],
+                "1 executado(s), 1 pulado(s), 1 falha(s)",
+            ),
+            (&full, &[][..], "2 teste(s), 1 falha(s)"),
+        ] {
+            let log = run(dir.path(), args, 1, summary);
+            assert!(log.contains(&format!("falhou {change}")), "{log}");
+            fs::write(
+                dir.path().join(path),
+                if path.starts_with("lib") {
+                    "fn get():i32{ret 1}"
+                } else {
+                    "fn main(){assert(true)}"
+                },
+            )
+            .unwrap();
+            run(dir.path(), args, 0, "0 falha(s)");
+        }
+    }
+}
+
+#[test]
+fn incomplete_history_build_flags_and_unknown_effects_force_full_tests() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    project(dir);
+    let flags = ["--affected"];
+    run(dir, &flags, 0, "2 executado(s)");
+    fs::write(dir.join("tests/.bfster/selection-v1"), "invalid").unwrap();
+    run(dir, &flags, 0, "2 executado(s)");
+    run(dir, &["--affected", "--release"], 0, "2 executado(s)");
+    run(dir, &["--affected", "--release"], 0, "0 executado(s)");
+    fs::write(dir.join("tests/more.bfster"), "fn main(){}").unwrap();
+    run(dir, &["--affected", "--release"], 0, "3 executado(s)");
+    fs::write(dir.join("tests/more.bfster"), "fn main(){@::out(2.5)}").unwrap();
+    for _ in 0..2 {
+        run(dir, &["--affected", "--release"], 0, "3 executado(s)");
+    }
+    run(dir, &[], 0, "3 teste(s)");
+}

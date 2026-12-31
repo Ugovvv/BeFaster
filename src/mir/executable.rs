@@ -345,3 +345,29 @@ impl Builder<'_> {
 
 #[cfg(test)]
 mod tests;
+
+impl Image {
+    /// Exhaustive by design: adding an opcode must revisit test selection.
+    pub fn deterministic(&self) -> bool {
+        self.functions
+            .values()
+            .flat_map(|f| &f.code)
+            .all(|i| match i.op {
+                Op::Const(..)
+                | Op::Copy(..)
+                | Op::Binary(..)
+                | Op::Not(..)
+                | Op::Arg(..)
+                | Op::Call(..)
+                | Op::Out(..)
+                | Op::Assert(..)
+                | Op::Acquire(..)
+                | Op::Move(..)
+                | Op::DropIfLive(..)
+                | Op::Branch(..)
+                | Op::Jump(..)
+                | Op::Ret(..)
+                | Op::Unreachable => true,
+            })
+    }
+}

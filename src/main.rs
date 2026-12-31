@@ -1,5 +1,6 @@
 mod bench;
 mod incremental;
+mod selection;
 use bfster::{analyze_at, backend, diagnostic, fold};
 use std::{
     env, fs,
@@ -21,7 +22,7 @@ const HELP: &str = "bfster — BeFaster
   bfster run [ARQUIVO.bfster] [--release] [--stats] [-- ARG...]
   bfster bench [ARQUIVO.bfster] [--runs N] [--goal-ms MS] [--expect LINHA] [--json] [-- ARG...]
   bfster fmt [ARQUIVO.bfster] [--check]
-  bfster test [DIRETÓRIO|ARQUIVO.bfster] [--release]
+  bfster test [DIRETÓRIO|ARQUIVO.bfster] [--release] [--affected | --audit-selection]
   bfster doctor | version | lsp
 Entrada padrão do projeto: src/main.bfster
 Saída padrão: .bfster/{debug,release}/NOME";
@@ -51,6 +52,7 @@ struct Options {
     stats: bool,
     no_gc: bool,
     incremental: bool,
+    selection: Option<selection::Mode>,
     verify: bool,
     args: Vec<String>,
     bench: bench::Options,
@@ -86,6 +88,15 @@ fn cli() -> Result<u8> {
                 break;
             }
             "--release" if matches!(cmd, "run" | "build" | "test") => options.release = true,
+            flag @ ("--affected" | "--audit-selection")
+                if cmd == "test" && options.selection.is_none() =>
+            {
+                options.selection = Some(if flag == "--affected" {
+                    selection::Mode::Affected
+                } else {
+                    selection::Mode::Audit
+                });
+            }
             "--incremental" if cmd == "build" => options.incremental = true,
             "--no-gc" if matches!(cmd, "check" | "build" | "test" | "run" | "bench") => {
                 options.no_gc = true
@@ -193,12 +204,25 @@ fn cli() -> Result<u8> {
             if paths.is_empty() {
                 return Err("nenhum teste .bfster".into());
             }
+            let plan = options
+                .selection
+                .map(|mode| selection::Plan::new(&paths, &options, mode))
+                .transpose()?;
             let mut failures = 0;
+            let mut skipped = 0;
             for path in &paths {
+                let unchanged = plan.as_ref().is_some_and(|plan| plan.unchanged(path));
+                if unchanged && options.selection == Some(selection::Mode::Affected) {
+                    skipped += 1;
+                    continue;
+                }
                 match process("run", path, None, &options) {
                     Ok(0) => println!("ok {}", path.display()),
                     result => {
                         failures += 1;
+                        if unchanged {
+                            eprintln!("divergência da seleção: falha somente na suíte completa");
+                        }
                         eprintln!(
                             "falhou {}: {}",
                             path.display(),
@@ -210,7 +234,17 @@ fn cli() -> Result<u8> {
                     }
                 }
             }
-            println!("{} teste(s), {failures} falha(s)", paths.len());
+            if let Some(plan) = plan {
+                println!(
+                    "{} executado(s), {skipped} pulado(s), {failures} falha(s)",
+                    paths.len() - skipped
+                );
+                if failures == 0 {
+                    plan.save(&paths, &options)?;
+                }
+            } else {
+                println!("{} teste(s), {failures} falha(s)", paths.len());
+            }
             return Ok(u8::from(failures > 0));
         }
         "expand" | "bench" | "interpret" | "mir-exec" | "mir" | "check" | "build" | "run"
