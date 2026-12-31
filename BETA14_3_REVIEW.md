@@ -12,7 +12,7 @@ Revisão de 31/12/2026. A versão distribuída permanece na beta2. Esta rodada f
 | Seleção de testes | Edições diretas, transitivas e de texto comparadas à execução integral. Auditoria mantém a execução de todos os testes | Continuar com projetos reais e históricos maiores. Modo seletivo só em Linux, por adesão |
 | p95 de edição abaixo de 100 ms | 34,99 ms no x64 para o cenário de 33 funções. O experimento recompila o programa nesse alvo | `--units` chegou a 230,61 ms na mesma série. Repetir em máquina dedicada e reduzir custos de pré-processamento, compilação e linkedição |
 
-Os limites dizem respeito ao que os ensaios conseguem mostrar. A versão continua em desenvolvimento. O critério de latência para o caminho C sob carga continua aberto.
+Os limites dizem respeito ao que os ensaios conseguem mostrar. A versão continua em desenvolvimento. Em três repetições com menor carga, o modo por objetos atingiu a meta. O critério de latência sob carga continua aberto.
 
 ## Como reproduzir uma divergência
 
@@ -121,6 +121,37 @@ taskset -c 1 python3 benchmarks/beta3/check5.py "$old" "$stack"
 taskset -c 0,1 python3 benchmarks/beta3/round4.py "$stack"
 taskset -c 1 python3 benchmarks/beta3/native5.py "$stack"
 taskset -c 1 python3 benchmarks/beta3/registers.py "$stack" "$bf"
+```
+
+## Revisão complementar de 31/12
+
+A [CI da quinta rodada](https://github.com/Ugovvv/BeFaster/actions/runs/53012044313) passou em Linux, macOS e Windows. A comparação com a beta2 cobriu 4.179 entradas, das quais 683 aceitas, 614 com falhas de análise, 153 com falhas léxicas e 2.729 com falhas de sintaxe. O controle local com `--reference-core` teve as mesmas contagens. A execução de cada plataforma cobre os comandos explícitos do [workflow](.github/workflows/ci.yml). Os testes integrais com GCC, Clang e sanitizadores concentram-se em Linux.
+
+### Três repetições da edição de corpo
+
+Revisão `fb81628`, mesmo hardware e [protocolo](benchmarks/beta3/round4.py), afinidade 0 e 1, governador powersave, leitura inicial de aproximadamente 3,50 GHz nas duas CPUs lógicas. A carga média do último minuto no início das séries foi 3,36, 3,51 e 3,13. O sistema permaneceu compartilhado. Cada célula mostra mediana / p95 em ms. As 63 edições medidas por modo foram distribuídas igualmente entre as séries. As duas últimas colunas usam 129 funções. As demais usam 33 funções alcançáveis.
+
+| Série | Incremental | Objetos | Lotes de oito | x64 | Check | Check com cache |
+|---|---:|---:|---:|---:|---:|---:|
+| [1](benchmarks/beta3/review/recheck1.json) | 101,63 / 119,10 | 60,45 / 76,11 | 72,25 / 90,22 | 11,52 / 17,06 | 14,51 / 16,39 | 11,00 / 13,83 |
+| [2](benchmarks/beta3/review/recheck2.json) | 102,84 / 110,25 | 59,41 / 64,48 | 73,46 / 101,64 | 11,06 / 12,65 | 15,18 / 18,32 | 11,06 / 12,03 |
+| [3](benchmarks/beta3/review/recheck3.json) | 102,18 / 109,03 | 59,91 / 64,96 | 73,55 / 79,27 | 10,57 / 11,54 | 14,75 / 15,67 | 10,94 / 11,83 |
+
+`--units` e `--x64` cumpriram p95 abaixo de 100 ms nas três repetições. O modo `--incremental` por programa completo ficou acima nas três. A mudança de carga impede atribuir a diferença de tempo entre sessões apenas às alterações do compilador.
+
+### Edições no servidor da linguagem
+
+O [servidor](src/lsp.rs) anuncia sincronização incremental e aceita também substituição total. Segue a ordem dos intervalos descrita na [especificação didChange do LSP](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/textDocument/didChange.md). Cada intervalo UTF-16 se refere ao resultado do anterior. O servidor ignora versões atrasadas e valida o lote antes de atualizar a árvore. Se a edição for inválida, as consultas ficam suspensas até um novo texto integral ou reabertura. O limite de mensagem e de documento é 32 MiB.
+
+O [ensaio](benchmarks/beta3/edits.py) alternou duas sessões em um documento de 600 funções, com emoji antes da alteração e edições ora válidas, ora inválidas. Os diagnósticos, intervalos e versões coincidiram em 106 alterações. Após cinco aquecimentos, os [101 pares](benchmarks/beta3/review/edits.json) transmitiram 1.876.286 bytes com texto integral e 28.087 bytes por intervalos, incluindo cabeçalhos das requisições de alteração. A redução foi de 98,5%. A latência mediana / p95 foi de 3,29 / 4,43 ms com texto integral e 3,33 / 4,78 ms com intervalos. O ganho observado é de tráfego. O servidor ainda monta o texto e reavalia o documento.
+
+O [teste com pacotes](tests/selection.rs) forma um diamante com três pacotes e quatro testes. Alterar a dependência sem atualizar o arquivo de lock exige a suíte integral. Após atualizar o lock, a seleção executou exatamente os dois testes afetados e identificou as mesmas falhas da suíte completa. A suíte Rust local passou em 202 testes na revisão complementar.
+
+```sh
+cargo test --locked --test selection
+cargo build --locked --release --bin bfster
+timeout 30s python3 tests/lsp_watch.py
+timeout 45s taskset -c 1 python3 benchmarks/beta3/edits.py target/release/bfster
 ```
 
 ## Para encerrar a beta3

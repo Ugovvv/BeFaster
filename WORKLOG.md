@@ -125,3 +125,7 @@ O conjunto local chegou a 186 testes na configuração padrão. O diferencial pa
 ## 31/12/2026 · 0.1.4-beta3, quinta rodada
 
 [Relatório, lacunas e comandos](BETA14_3_REVIEW.md). A suíte padrão local passou em 199 testes. Foram executados os 476 programas aceitos do corpus histórico no MIR e 458 no x64. Os testes de autonomia reproduziram a gramática e as quatro saídas do tradutor com entrada embutida. O caminho de verificação incremental ficou menor em disco. A latência da compilação via C sob carga segue acima da meta. A distribuição continua na beta2.
+
+## 31/12/2026 · 0.1.4-beta3, revisão complementar
+
+A CI da quinta rodada passou nos três sistemas. A [revisão complementar](BETA14_3_REVIEW.md#revisão-complementar-de-3112) registra 202 testes locais, auditoria de três pacotes, resultados da sincronização incremental e três repetições da medição de recompilação.

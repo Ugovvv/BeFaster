@@ -10,6 +10,8 @@ A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o
 
 ## Desenvolvimento da 0.1.4-beta3
 
+O LSP aceita lotes de edições UTF-16 e documentos completos. A [revisão complementar](BETA14_3_REVIEW.md#revisão-complementar-de-3112) cobre o editor, testes com pacotes e medições repetidas da edição de uma função.
+
 A [quinta rodada](BETA14_3_REVIEW.md) cobre todos os programas aceitos do corpus histórico no MIR. Em Linux x86-64, compare a saída antes e depois da otimização, com e sem geração de C. Execute somente fontes confiáveis.
 
 ```sh

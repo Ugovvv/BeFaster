@@ -2,6 +2,8 @@
 
 ## Em desenvolvimento para a 0.1.4-beta3
 
+- [Revisão complementar](BETA14_3_REVIEW.md#revisão-complementar-de-3112) com sincronização incremental UTF-16, auditoria de pacotes e três repetições da meta de latência.
+
 - [Quinta rodada](BETA14_3_REVIEW.md) com validação diferencial em até seis configurações, MIR para f64 e referências, sumários de verificação, testes seletivos de texto, construção de árvores em uma passagem, arrays e UTF-8 no alvo direto e reprodução do tradutor com entradas embutidas.
 
 - [Quarta rodada](BETA14_3_NEXT.md) com parser de corpos ativado por padrão, cache de análise, grupos de compilação, alvo ELF experimental, verificação de contratos entre funções e MIR para memória, GC e canais. Inclui especialização matriz-vetor e cancelamento de tarefas por canal.

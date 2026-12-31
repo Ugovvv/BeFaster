@@ -16,6 +16,8 @@ A [beta2](BETA14_2.md) cobre recuperação de E/S e texto, liberação seletiva 
 
 ### Critérios da próxima prévia
 
+A [CI de fb81628](https://github.com/Ugovvv/BeFaster/actions/runs/53012044313) passou nos três sistemas. Na [revisão complementar](BETA14_3_REVIEW.md#revisão-complementar-de-3112), o p95 de edição ficou abaixo de 100 ms em três séries com objetos e no alvo direto, com ressalvas sob carga. Os diagnósticos de duas sessões do LSP coincidiram em 106 edições e a seleção foi auditada em um diamante de pacotes.
+
 A [primeira rodada](BETA14_3.md) comparou 2.243 entradas com a beta2. Na [segunda rodada](BETA14_3_EVOLUTION.md), 454 programas históricos foram executados, 149 rejeitados estaticamente e 22 permaneceram fora do MIR. Houve 2.270 verificações finitas de folding. O cache sintático do LSP e o cache de objetos escalares Linux têm granularidade de função. Naquela etapa ficaram pendentes produtos tipados persistentes, efeitos transversais, cobertura do runtime no MIR e auditoria independente do cache. A [latência de edição](benchmarks/beta3/evolution/README.md) cumpriu o alvo local na segunda rodada, com custo elevado no primeiro build de objetos.
 
 A [revisão de robustez](BETA14_3_ROBUSTNESS.md) de `f29d059` passou em 171 testes por configuração local e 3.595 entradas diferenciais em dois caminhos do núcleo. A revisão cobre as oito regressões relatadas, autocompilação parcial e limites explícitos. A substituição atômica aplica-se ao formatador e ao lock de pacotes. Não há garantia geral de escrita atômica no runtime. As medições locais são Linux x86-64. Para o histórico de CI da revisão anterior, veja a [execução 52880516917](https://github.com/Ugovvv/BeFaster/actions/runs/52880516917).
