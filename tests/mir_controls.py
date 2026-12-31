@@ -101,6 +101,7 @@ def corpus(bf, root):
     inputs = json.loads(subprocess.check_output(
         [sys.executable, "tests/differential.py", "--extended", "--dump-corpus"], cwd=ROOT))
     counts = Counter()
+    folding = Counter()
     # A regression in lowering must not turn a previously covered program
     # into a silently skipped case. Keep exclusions tied to named examples.
     outside = {p.read_text(encoding="utf-8") for p in (ROOT / "examples").glob("*.bfster")
@@ -121,11 +122,19 @@ def corpus(bf, root):
             outcome = compare(bf, root, source, expected)
             if outcome == "limit" or (outcome == "unsupported" and source not in outside):
                 raise RuntimeError(f"unexpected {outcome} in historical case {index}")
+            if outcome == "executed":
+                trial = subprocess.run([bf, "validate", "input.bfster", "--range", "-2", "2"],
+                                       cwd=root / "mir", capture_output=True, timeout=12)
+                if trial.returncode or json.loads(trial.stdout)["status"] != "equivalent_on_range":
+                    raise RuntimeError(trial)
+                report = json.loads(trial.stdout)
+                folding["inputs"] += report["cases"]
+                folding["traps"] += report["traps"]
             counts[outcome] += 1
         except Exception:
             print("historical", index, source, flush=True)
             raise
-    print("historical", len(inputs), dict(counts))
+    print("historical", len(inputs), dict(counts), "fold", dict(folding))
 
 
 if __name__ == "__main__":

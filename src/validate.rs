@@ -25,7 +25,7 @@ impl Write for Output {
 
 fn observe(image: &Image, arg: i32) -> Result<serde_json::Value> {
     let mut out = Output::default();
-    let outcome = match image.run(&[arg.to_string()], &mut out, 100_000) {
+    let outcome = match image.run(&[arg.to_string()], &mut out, 1_000_000) {
         Ok(r) => {
             json!({"exit":r.status,"allocations":r.allocations,"drops":r.drops,"live_bytes":r.live_bytes})
         }
