@@ -1,5 +1,7 @@
 # Arquitetura da BeFaster · desenvolvimento da 0.1.4-beta3
 
+A [beta3.1](BETA14_31.md) adiciona operações de álgebra linear ao MIR, com orçamento e sem chamadas ao runtime. O backend C mantém um caminho portátil e um kernel AVX2 para painéis estreitos e colunas finais. O alvo direto ainda recusa essas operações.
+
 O [guia da beta1](BETA14.md) delimita a parte autocompilável. A tabela abaixo lista a responsabilidade de cada componente em conjunto com o núcleo nativo.
 
 ## Verificação e execução na quinta rodada

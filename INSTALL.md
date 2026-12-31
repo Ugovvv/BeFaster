@@ -1,5 +1,7 @@
 # Instalação da BeFaster 0.1.4-beta3
 
+Na árvore em desenvolvimento, `cargo build --release --locked` gera a beta3.1. Os ZIPs, o catálogo e os procedimentos abaixo continuam relativos à beta3. Para conferir esses arquivos, use `python3 scripts/verify_bundles.py --revision 9c05b6d`. Para recriá-los, use a revisão correspondente em uma árvore separada.
+
 Extraia o ZIP inteiro. Mantenha `releases` ao lado do gerenciador. O `bfup` é um programa de terminal para x86-64. Não altera o PATH ou a instalação de `bfster` já existente. O comando `install` sem versão escolhe a versão deste pacote, inclusive se for beta.
 
 O arquivo opcional `befaster-0.1.4-beta3.vsix` contém a extensão para VS Code. Para instalá-la no editor, escolha “Install from VSIX” no menu das extensões e selecione esse arquivo. O VSIX usa a versão numérica 0.1.4 com a marca de pré-lançamento. O [guia da beta3](BETA14_3_CLOSE.md) inclui exemplos e a reprodução do compilador mínimo a partir de C.

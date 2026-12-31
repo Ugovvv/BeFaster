@@ -1,5 +1,10 @@
 # Histórico
 
+## 0.1.4-beta3.1 em desenvolvimento
+
+- [Referência matricial no MIR](BETA14_31.md), soma escalada, SIMD mascarado nas colunas restantes, controles de arredondamento e comparação com OpenBLAS.
+- [Revisão da beta3](REVIEW_BETA3.md) com teste de carga, instalação padrão e conferência de pacotes por revisão Git.
+
 ## 0.1.4-beta3 — 2026-12-31
 
 - [Consolidação](BETA14_3_CLOSE.md) com símbolos independentes da posição no cache de objetos, seleção por produto normalizado, auditoria multipacote e distribuição local com rollback para a beta2.

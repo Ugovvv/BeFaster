@@ -2,7 +2,7 @@
 
 ## Série 0.1.4
 
-A prévia distribuída localmente é a [0.1.4-beta3](BETA14_3_CLOSE.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
+O desenvolvimento está na [beta3.1](BETA14_31.md), após a [revisão da beta3](REVIEW_BETA3.md). A prévia distribuída localmente é a [0.1.4-beta3](BETA14_3_CLOSE.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
 
 A [quinta rodada da beta3](BETA14_3_REVIEW.md) completou a cobertura histórica do MIR e reduziu o custo do cache de verificação. A [consolidação](BETA14_3_CLOSE.md) mede deslocamentos de posição e audita a seleção em oito pacotes.
 

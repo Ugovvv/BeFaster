@@ -133,3 +133,7 @@ A CI da quinta rodada passou nos três sistemas. A [revisão complementar](BETA1
 ## 31/12/2026 · consolidação da 0.1.4-beta3
 
 [Resultados e reprodução](BETA14_3_CLOSE.md). 203 testes na configuração padrão local. A revisão estabilizou nomes para objetos, auditou oito pacotes e produziu arquivos locais para Linux e Windows com histórico de versões. A verificação de integridade de ambos os ZIPs, o espelho HTTPS local, o rollback para a beta2 e o pacote Linux extraído passaram.
+
+## 31/12/2026 · revisão e início da 0.1.4-beta3.1
+
+A [CI da beta3](https://github.com/Ugovvv/BeFaster/actions/runs/53045549081) passou nas três plataformas. Os testes do pacote Windows via Wine e do manifesto local passaram. A [revisão](REVIEW_BETA3.md) mediu concorrência e mostrou a lacuna no MIR. A [beta3.1](BETA14_31.md) começou com referência matricial, vetorização de colunas restantes e três séries de comparação em uma thread. A suíte local passou em 207 testes. Os ZIPs da beta3 continuam disponíveis.

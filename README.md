@@ -1,5 +1,7 @@
 # BeFaster 0.1.4-beta3
 
+A distribuição local está na [beta3 consolidada](BETA14_3_CLOSE.md). Após a [revisão](REVIEW_BETA3.md), a árvore de desenvolvimento passou para a [0.1.4-beta3.1](BETA14_31.md). O binário compilado do fonte já inclui matrizes no MIR e otimização para painéis estreitos f64. O instalador usa o catálogo da beta3.
+
 Compilador nativo para Linux x86-64 e Windows x86-64 experimental. O frontend em BeFaster e Rust analisa cada arquivo `.bfster`, verifica tipos e escopos e gera uma representação intermediária tipada. O backend emite C e chama GCC ou Clang para otimização, geração de código e linkedição. O executável roda sem o compilador BeFaster.
 
 Veja o [relatório interativo de desempenho](benchmarks/REPORT.html) ou os [resultados com metodologia](BENCHMARKS.md). O relatório funciona localmente no navegador e não requer servidor.

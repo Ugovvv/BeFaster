@@ -1,5 +1,7 @@
 # Maturidade da BeFaster · 0.1.4-beta3
 
+A [beta3.1 em desenvolvimento](BETA14_31.md) acrescenta uma referência de álgebra linear no MIR. A [beta3](BETA14_3_CLOSE.md) permanece no catálogo. O próximo critério é validar dimensões maiores, custo de empacotamento e ARM64 físico.
+
 Esta é uma versão experimental. **Autocompilação parcial**, sem promessa de estabilidade de ABI ou uso geral em produção. As áreas abaixo agrupam os critérios recebidos. Um recurso só conta como implementado no alcance descrito pela especificação e pelos testes. A lista de recursos de [Peter Chapin](https://www.pchapin.org/VTSU/cis-3030/checklist.html) orienta a separação entre linguagem e ambiente. As [orientações do WG23, itens 49–55](https://www.open-std.org/jtc1/sc22/wg23/docs/ISO-IECJTC1-SC22-WG23_N0727-language-designer-advice-after-meeting-49-20170127.pdf#page=6) motivam os controles de fluxo estruturado, acesso a parâmetros, duração de referências, assinaturas e falhas. Esta revisão não é uma certificação ISO.
 
 ## Mudanças verificáveis da 0.1.4-beta2
