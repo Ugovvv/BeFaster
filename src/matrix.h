@@ -101,6 +101,30 @@ static uint64_t bf_max_abs(Array a) {
     }
     return limit;
 }
+#if !defined(BF_PORTABLE) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+// abs(INT32_MIN) has the bit pattern 0x80000000. Compare UNSIGNED lanes
+// so that a single such element can never weaken the overflow guard.
+__attribute__((target("avx2"))) static uint64_t bf_avx_bound(Array a) {
+    const int32_t *x=a.data;
+    __m256i max=_mm256_setzero_si256();
+    int i=0;
+    for(;a.len-i>=8;i+=8){
+        __m256i v=_mm256_loadu_si256((const __m256i *)(x+i));
+        max=_mm256_max_epu32(max,_mm256_abs_epi32(v));
+    }
+    uint32_t lanes[8];
+    _mm256_storeu_si256((__m256i *)lanes,max);
+    uint64_t result=bf_max_abs((Array){(void *)(x+i),a.len-i,a.len-i});
+    for(int j=0;j<8;j++) if(lanes[j]>result) result=lanes[j];
+    return result;
+}
+#endif
+static uint64_t bf_bound(Array a) {
+#if !defined(BF_PORTABLE) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    if(a.len>=32 && __builtin_cpu_supports("avx2")) return bf_avx_bound(a);
+#endif
+    return bf_max_abs(a);
+}
 static void bf_matmul(Array out,Array left,Array right,int m,int k,int n,int line) {
     if (m<0 || k<0 || n<0 || (int64_t)m*k!=left.len ||
         (int64_t)k*n!=right.len || (int64_t)m*n!=out.len)
@@ -109,7 +133,7 @@ static void bf_matmul(Array out,Array left,Array right,int m,int k,int n,int lin
     int32_t *d=out.data, *a=left.data, *b=right.data;
     memset(d,0,(size_t)out.len*sizeof(*d));
     if (!k) return;
-    uint64_t ma=bf_max_abs(left),mb=bf_max_abs(right);
+    uint64_t ma=bf_bound(left),mb=bf_bound(right);
     if (ma*mb <= (uint64_t)INT32_MAX/k) {
 #if !defined(BF_PORTABLE) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
         if (__builtin_cpu_supports("avx2")) {
