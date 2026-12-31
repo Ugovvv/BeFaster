@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     source = Path("examples/merge_sort.bfster").resolve()
     build = [bf, "build", "--release", source]
-    commands["build"] = (build, b".bfster/release/merge_sort\n")
+    commands["build"] = (build, run(build, directory).stdout)
     commands["incremental"] = ([*build, "--incremental"], commands["build"][1])
     run(commands["incremental"][0], directory)
     names = list(commands)

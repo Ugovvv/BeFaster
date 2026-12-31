@@ -31,7 +31,7 @@ const HELP: &str = "bfster — BeFaster
   bfster test [DIRETÓRIO|ARQUIVO.bfster] [--release] [--affected | --audit-selection]
   bfster doctor | version | lsp
 Entrada padrão do projeto: src/main.bfster
-Saída padrão: .bfster/{debug,release}/NOME";
+Saída padrão em .bfster/ por perfil e origem. Use -o para escolher o destino.";
 const START: &str = "fn main():\n    @::out(\"Olá, BeFaster!\")\n";
 fn main() -> ExitCode {
     match cli() {
@@ -283,6 +283,31 @@ fn cli() -> Result<u8> {
     }
     Ok(0)
 }
+fn default_destination(file: &Path, release: bool) -> Result<PathBuf> {
+    use sha2::{Digest, Sha256};
+    // Hash the parent, never append untrusted absolute paths or ".." to .bfster.
+    let parent = file
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+        .canonicalize()?;
+    let root = Path::new(".").canonicalize()?;
+    let mut name = file
+        .file_stem()
+        .ok_or("nome de entrada inválido")?
+        .to_owned();
+    let project_entry = parent == root.join("src") && name == "main";
+    let mut dir = PathBuf::from(".bfster");
+    if !project_entry && (parent != root || name.eq_ignore_ascii_case("main")) {
+        let id = Sha256::digest(parent.as_os_str().as_encoded_bytes());
+        dir = dir.join("sources").join(format!("{id:x}"));
+    }
+    name.push(env::consts::EXE_SUFFIX);
+    Ok(dir
+        .join(if release { "release" } else { "debug" })
+        .join(name))
+}
+
 fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -> Result<u8> {
     let mut trace = bfster::profile::Trace::new(options.timings);
     let Options {
@@ -312,15 +337,13 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
     if options.incremental && (emit || output.is_some()) {
         return Err("use --incremental com a saída padrão, sem --emit-c e sem -o".into());
     }
-    let path = output.clone().unwrap_or_else(|| {
-        Path::new(".bfster")
-            .join(if release { "release" } else { "debug" })
-            .join({
-                let mut name = file.file_stem().unwrap().to_owned();
-                name.push(env::consts::EXE_SUFFIX);
-                name
-            })
-    });
+    let path = if let Some(dest) = &output {
+        dest.clone()
+    } else if cmd == "build" && !emit {
+        default_destination(file, release)?
+    } else {
+        PathBuf::new()
+    };
     trace.enter("source_cache");
     let source_key = if cfg!(target_os = "linux") && options.incremental {
         incremental::source_key(file, &src)
@@ -514,14 +537,16 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
     } else {
         c
     };
-    if path.extension().is_some_and(|s| s == "bfster") || path.is_dir() {
+    if cmd == "build" && (path.extension().is_some_and(|s| s == "bfster") || path.is_dir()) {
         return Err("destino inválido para binário".into());
     }
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    fs::create_dir_all(parent)?;
+    if cmd == "build" {
+        fs::create_dir_all(parent)?;
+    }
     let mut flags = vec!["-pipe", "-std=c11", "-ffp-contract=off", "-x", "c"];
     flags.extend(if release {
         ["-O3", "-DNDEBUG"]
@@ -553,7 +578,11 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
     } else {
         None
     };
-    let tmp = tempfile::tempdir_in(parent)?;
+    let tmp = if cmd == "build" {
+        tempfile::tempdir_in(parent)?
+    } else {
+        tempfile::tempdir()?
+    };
     let bin = tmp
         .path()
         .join(format!("program{}", env::consts::EXE_SUFFIX));
