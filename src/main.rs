@@ -433,40 +433,59 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         }
         trace.cache_analysis(file);
     }
-    let checked = analyze_traced(&src, file.parent(), &mut trace).and_then(|program| {
-        if options.no_gc
-            && let Some(site) = program.gc_site
-        {
-            trace.enter("policy");
-            return Err(bfster::lexer::Token::new(site, " ")
-                .err("--no-gc proíbe operações e tipos gerenciados"));
-        }
-        if options.no_files {
-            let report = bfster::mir::dependencies(&program);
-            if let Some(route) = report["file_access"][0].as_object() {
+    let checked = if cmd == "check" && options.cache && !options.no_files {
+        bfster::check_report(&src, file.parent(), &mut trace).and_then(|report| {
+            if options.no_gc
+                && let Some(site) = report.gc_site
+            {
                 trace.enter("policy");
-                let token = &program
-                    .functions
-                    .iter()
-                    .find(|f| f.name.text == "main")
-                    .unwrap()
-                    .name;
-                let path = route["path"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .filter_map(|s| s.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" → ");
-                return Err(token.err(format!("--no-files: {path} usa {}", route["primitives"])));
+                return Err(bfster::lexer::Token::new(site, " ")
+                    .err("--no-gc proíbe operações e tipos gerenciados"));
             }
-        }
-        Ok(program)
-    });
+            Ok((report.functions, report.reachable, None))
+        })
+    } else {
+        analyze_traced(&src, file.parent(), &mut trace).and_then(|program| {
+            if options.no_gc
+                && let Some(site) = program.gc_site
+            {
+                trace.enter("policy");
+                return Err(bfster::lexer::Token::new(site, " ")
+                    .err("--no-gc proíbe operações e tipos gerenciados"));
+            }
+            if options.no_files {
+                let report = bfster::mir::dependencies(&program);
+                if let Some(route) = report["file_access"][0].as_object() {
+                    trace.enter("policy");
+                    let token = &program
+                        .functions
+                        .iter()
+                        .find(|f| f.name.text == "main")
+                        .unwrap()
+                        .name;
+                    let path = route["path"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .filter_map(|s| s.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" → ");
+                    return Err(
+                        token.err(format!("--no-files: {path} usa {}", route["primitives"]))
+                    );
+                }
+            }
+            Ok((
+                program.functions.len(),
+                program.reachable.len(),
+                Some(program),
+            ))
+        })
+    };
     if options.json {
         let response = match &checked {
             Ok(p) => {
-                serde_json::json!({"ok":true,"functions":p.functions.len(),"reachable":p.reachable.len()})
+                serde_json::json!({"ok":true,"functions":p.0,"reachable":p.1})
             }
             Err(e) => {
                 let start = src.floor_char_boundary(e.pos.min(src.len()));
@@ -487,7 +506,12 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         );
         return Ok(u8::from(checked.is_err()));
     }
-    let mut program = checked.map_err(err)?;
+    let (_, _, program) = checked.map_err(err)?;
+    if cmd == "check" {
+        println!("ok {}", file.display());
+        return Ok(0);
+    }
+    let mut program = program.ok_or("análise incompleta")?;
     if cmd == "deps" {
         println!("{}", bfster::mir::dependencies(&program));
         return Ok(0);
@@ -580,10 +604,6 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
     }
     if cmd == "mir" {
         print!("{}", bfster::mir::dump(&program).map_err(err)?);
-        return Ok(0);
-    }
-    if cmd == "check" {
-        println!("ok {}", file.display());
         return Ok(0);
     }
     trace.enter("fold");

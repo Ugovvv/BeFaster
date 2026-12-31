@@ -625,13 +625,20 @@ pub fn dump(program: &hir::Program) -> Result<String> {
 }
 // Check the entire call graph, including forward declarations and recursion.
 // Restrict workers to local arithmetic, control flow and isolated callees.
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Effects {
     forbidden: Live,
     calls: BTreeMap<Id, Live>,
     predicates: Vec<(Id, usize)>,
 }
 impl Effects {
+    // Called once per unique function ID. Preserve predicate source order.
+    pub fn merge(&mut self, other: Self) {
+        self.forbidden.extend(other.forbidden);
+        self.calls.extend(other.calls);
+        self.predicates.extend(other.predicates);
+    }
+
     pub fn record(&mut self, id: Id, graph: &Graph) {
         for op in graph.blocks.iter().flat_map(|b| &b.ops) {
             match op {

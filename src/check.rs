@@ -86,10 +86,14 @@ fn expect(t: &Token, want: Type, got: Type) -> Result<()> {
     }
 }
 pub fn check(unit: ast::Unit) -> Result<Program> {
-    check_traced(unit, &mut crate::profile::Trace::default())
+    check_traced(unit, &mut crate::profile::Trace::default(), false)
 }
-pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -> Result<Program> {
-    let mut cache = crate::semantic::Cache::open(&unit, trace);
+pub(crate) fn check_traced(
+    unit: ast::Unit,
+    trace: &mut crate::profile::Trace,
+    summary: bool,
+) -> Result<Program> {
+    let mut cache = crate::semantic::Cache::open(&unit, trace, summary);
     let ast = unit.functions;
     let mut c = Checker {
         named: HashMap::new(),
@@ -212,53 +216,73 @@ pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -
         trace.enter("analysis_lookup");
         let key = cache.as_ref().and_then(|c| c.key(&f));
         let sig = c.sigs[&f.name.text].clone();
-        let (args, body, graph) =
-            if let Some(entry) = cache.as_mut().and_then(|cache| cache.take(&key)) {
-                c.symbols.extend(entry.symbols);
-                (entry.args, entry.body, entry.graph)
-            } else {
-                let start = c.symbols.len();
-                trace.enter("typing");
-                c.result = sig.result;
-                c.scopes.push();
-                let mut args = vec![];
-                for ((id, _), ty) in f.params.iter().zip(sig.params) {
-                    c.bind(id, ty, false, None)?;
-                    args.push((id.pos, ty));
+        if summary
+            && let Some(row) = cache
+                .as_mut()
+                .and_then(|cache| cache.take::<crate::semantic::Summary>(&key))
+        {
+            gc_site = gc_site.or(row.gc_site);
+            effects.merge(row.effects);
+            // Never expose a partially populated program to a backend or policy check.
+            continue;
+        }
+        let (args, body, graph) = if !summary
+            && let Some(entry) = cache
+                .as_mut()
+                .and_then(|cache| cache.take::<crate::semantic::Entry>(&key))
+        {
+            c.symbols.extend(entry.symbols);
+            (entry.args, entry.body, entry.graph)
+        } else {
+            let start = c.symbols.len();
+            trace.enter("typing");
+            c.result = sig.result;
+            c.scopes.push();
+            let mut args = vec![];
+            for ((id, _), ty) in f.params.iter().zip(sig.params) {
+                c.bind(id, ty, false, None)?;
+                args.push((id.pos, ty));
+            }
+            let mut body = c.statements(&f.body)?;
+            trace.enter("mir");
+            let graph = crate::mir::Graph::lower(&body);
+            trace.enter("ownership");
+            let falls_through = graph.verify(&args, &c.symbols)?;
+            if falls_through && sig.result != Type::Void {
+                if f.name.text == "main" && f.result.is_none() {
+                    body.push(Stmt::Return(Some(Expr {
+                        pos: f.name.pos,
+                        ty: Type::I32,
+                        kind: Kind::Literal(Literal::Int(0)),
+                    })))
+                } else {
+                    return Err(f
+                        .name
+                        .err(format!("faltou ret em algum caminho de '{}'", f.name.text)));
                 }
-                let mut body = c.statements(&f.body)?;
-                trace.enter("mir");
-                let graph = crate::mir::Graph::lower(&body);
-                trace.enter("ownership");
-                let falls_through = graph.verify(&args, &c.symbols)?;
-                if falls_through && sig.result != Type::Void {
-                    if f.name.text == "main" && f.result.is_none() {
-                        body.push(Stmt::Return(Some(Expr {
-                            pos: f.name.pos,
-                            ty: Type::I32,
-                            kind: Kind::Literal(Literal::Int(0)),
-                        })))
-                    } else {
-                        return Err(f
-                            .name
-                            .err(format!("faltou ret em algum caminho de '{}'", f.name.text)));
-                    }
-                }
-                c.scopes.pop();
-                if let (Some(cache), Some(key)) = (&mut cache, key) {
-                    trace.enter("analysis_store");
+            }
+            c.scopes.pop();
+            if let (Some(cache), Some(key)) = (&mut cache, key) {
+                trace.enter("analysis_store");
+                if !summary {
                     cache.put(key, &args, &body, &graph, &c.symbols[start..]);
                 }
-                (args, body, graph)
-            };
+            }
+            (args, body, graph)
+        };
+        let mut local_gc = graph.gc_site;
         if matches!(sig.result, Type::Weak)
             || args
                 .iter()
                 .any(|(_, ty)| matches!(ty, Type::Gc | Type::Weak))
         {
-            gc_site.get_or_insert(f.name.pos);
+            local_gc = Some(f.name.pos);
         }
-        gc_site = gc_site.or(graph.gc_site);
+        if summary && let (Some(cache), Some(key)) = (&mut cache, key) {
+            trace.enter("analysis_store");
+            cache.save_summary(key, local_gc, &graph, f.name.pos);
+        }
+        gc_site = gc_site.or(local_gc);
         trace.enter("effects");
         effects.record(f.name.pos, &graph);
         functions.push(Function {

@@ -93,3 +93,44 @@ fn type_layout_and_ownership_survive_hits() {
     fs::write(p, src.replace("a:i32", "a:bool")).unwrap();
     assert!(!cli(d, "check", &["--cache"]).status.success());
 }
+
+#[test]
+fn concurrent_check_summaries_preserve_policies_and_recheck_shifted_bodies() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let p = d.join("app.bfster");
+    let src = "fn main(){f()} fn f(){val g=@::gc(4);@::out(@::value(g))}";
+    fs::write(&p, src).unwrap();
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                let r = cli(d, "check", &["--cache", "--json"]);
+                assert!(r.status.success());
+                let json: serde_json::Value = serde_json::from_slice(&r.stdout).unwrap();
+                assert_eq!(json["result"]["reachable"], 2);
+            });
+        }
+    });
+    check(d, 2);
+    let clean = cli(d, "check", &["--no-gc", "--json"]);
+    let cached = cli(d, "check", &["--cache", "--no-gc", "--json"]);
+    assert!(!cached.status.success());
+    assert_eq!(clean.stdout, cached.stdout);
+    fs::write(&p, format!("\n{src}")).unwrap();
+    check(d, 0);
+    check(d, 2);
+    fs::write(
+        &p,
+        "fn main(){val c=@::channel(1);assert(@::spawn(c,1,f))} fn f(i:i32):i32{ret i}",
+    )
+    .unwrap();
+    check(d, 0);
+    fs::write(
+        &p,
+        "fn main(){val c=@::channel(1);assert(@::spawn(c,1,f))} fn f(i:i32):i32{@::out(i);ret i}",
+    )
+    .unwrap();
+    let bad = cli(d, "check", &["--cache", "--json"]);
+    assert!(!bad.status.success());
+    assert_eq!(bad.stdout, cli(d, "check", &["--json"]).stdout);
+}

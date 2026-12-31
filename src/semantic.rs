@@ -31,6 +31,11 @@ struct Borrowed<'a> {
 }
 type Key = [u8; 32];
 const MAX: u64 = 64 * 1024 * 1024;
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct Summary {
+    pub gc_site: Option<usize>,
+    pub effects: crate::mir::Effects,
+}
 pub(crate) struct Cache {
     path: PathBuf,
     context: Sha256,
@@ -109,14 +114,18 @@ fn load(path: &Path, context: &Sha256) -> Option<BTreeMap<Key, Vec<u8>>> {
     Some(index)
 }
 impl Cache {
-    pub fn open(unit: &parser::Unit, trace: &mut Trace) -> Option<Self> {
+    pub fn open(unit: &parser::Unit, trace: &mut Trace, summary: bool) -> Option<Self> {
         let file = trace.analysis_file.clone()?;
         trace.enter("analysis_open");
-        let Some((path, mut context)) = location(&file) else {
+        let Some((mut path, mut context)) = location(&file) else {
             trace.count("analysis_unavailable", 1);
             trace.enter("signatures");
             return None;
         };
+        if summary {
+            context.update(b"check-only-v1");
+            path.set_extension("check");
+        }
         let signatures = unit
             .functions
             .iter()
@@ -124,6 +133,7 @@ impl Cache {
             .collect::<Vec<_>>();
         context.update(postcard::to_allocvec(&(&unit.types, signatures)).ok()?);
         let index = load(&path, &context).unwrap_or_default();
+        trace.count("analysis_read_bytes", index.values().map(Vec::len).sum());
         trace.enter("signatures");
         Some(Self {
             path,
@@ -139,12 +149,23 @@ impl Cache {
     pub fn key(&self, f: &parser::Function) -> Option<Key> {
         Some(Sha256::digest(postcard::to_allocvec(f).ok()?).into())
     }
-    pub fn take(&mut self, key: &Option<Key>) -> Option<Entry> {
+    pub fn take<T: serde::de::DeserializeOwned>(&mut self, key: &Option<Key>) -> Option<T> {
         let bytes = self.index.get(key.as_ref()?)?;
         let e = postcard::from_bytes(bytes).ok()?;
         self.retained.insert((*key)?);
         self.hits += 1;
         Some(e)
+    }
+    pub fn save_summary(&mut self, key: Key, site: Option<usize>, graph: &Graph, id: Id) {
+        let mut effects = crate::mir::Effects::default();
+        effects.record(id, graph);
+        self.store(
+            key,
+            &Summary {
+                gc_site: site,
+                effects,
+            },
+        );
     }
     pub fn put(
         &mut self,
@@ -154,12 +175,18 @@ impl Cache {
         graph: &Graph,
         symbols: &[Symbol],
     ) {
-        if let Ok(data) = postcard::to_allocvec(&Borrowed {
-            args,
-            body,
-            graph,
-            symbols,
-        }) {
+        self.store(
+            key,
+            &Borrowed {
+                args,
+                body,
+                graph,
+                symbols,
+            },
+        );
+    }
+    fn store(&mut self, key: Key, value: &impl serde::Serialize) {
+        if let Ok(data) = postcard::to_allocvec(value) {
             self.retained.insert(key);
             self.dirty = true;
             self.index.insert(key, data);
@@ -175,6 +202,10 @@ impl Cache {
             return;
         }
         self.index.retain(|key, _| self.retained.contains(key));
+        trace.count(
+            "analysis_write_bytes",
+            self.index.values().map(Vec::len).sum(),
+        );
         if self.write().is_err() {
             trace.count("analysis_not_saved", 1);
         }

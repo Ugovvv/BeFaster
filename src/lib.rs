@@ -38,20 +38,41 @@ fn analyze_cached(
     dir: Option<&std::path::Path>,
     cache: Option<&mut parser::Cache>,
 ) -> Result<hir::Program> {
-    analyze_request(source, dir, cache, &mut profile::Trace::default())
+    analyze_request(source, dir, cache, &mut profile::Trace::default(), None)
 }
 pub fn analyze_traced(
     source: &str,
     dir: Option<&std::path::Path>,
     trace: &mut profile::Trace,
 ) -> Result<hir::Program> {
-    analyze_request(source, dir, None, trace)
+    analyze_request(source, dir, None, trace, None)
+}
+pub struct CheckReport {
+    pub functions: usize,
+    pub reachable: usize,
+    pub gc_site: Option<usize>,
+}
+/// This API deliberately cannot return HIR. Full analysis, including
+/// --no-files, always uses a separate cache namespace.
+pub fn check_report(
+    source: &str,
+    dir: Option<&std::path::Path>,
+    trace: &mut profile::Trace,
+) -> Result<CheckReport> {
+    let mut functions = 0;
+    let p = analyze_request(source, dir, None, trace, Some(&mut functions))?;
+    Ok(CheckReport {
+        functions,
+        reachable: p.reachable.len(),
+        gc_site: p.gc_site,
+    })
 }
 fn analyze_request(
     source: &str,
     dir: Option<&std::path::Path>,
     mut cache: Option<&mut parser::Cache>,
     trace: &mut profile::Trace,
+    summary: Option<&mut usize>,
 ) -> Result<hir::Program> {
     if let Some(c) = cache.as_deref_mut() {
         c.begin();
@@ -75,7 +96,11 @@ fn analyze_request(
     trace.count("functions", ast.functions.len());
     trace.count("modules", files.len());
     trace.enter("signatures");
-    let mut program = check::check_traced(ast, trace).map_err(|e| {
+    let quick = summary.is_some();
+    if let Some(size) = summary {
+        *size = ast.functions.len();
+    }
+    let mut program = check::check_traced(ast, trace, quick).map_err(|e| {
         if let Some((span, name, path, src)) = files.iter().find(|(r, ..)| r.contains(&e.pos)) {
             let mut error = e;
             error.pos -= span.start;
@@ -99,6 +124,9 @@ fn analyze_request(
     }
     trace.enter("locations");
     trace.count("reachable", program.reachable.len());
+    if quick {
+        return Ok(program);
+    }
     // Imports are completed in postorder, specializations can reorder names.
     // Walk the two sorted sets once, without rescanning every source prefix.
     if !files.is_empty() {
