@@ -1,7 +1,7 @@
 mod bench;
 mod incremental;
 mod selection;
-use bfster::{analyze_at, backend, diagnostic, fold};
+use bfster::{analyze_traced, backend, diagnostic, fold};
 use std::{
     env, fs,
     io::Write,
@@ -16,8 +16,8 @@ const HELP: &str = "bfster — BeFaster
   bfster mir | mir-exec | expand [ARQUIVO.bfster]
   bfster std [MÓDULO]
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
-  bfster check [ARQUIVO.bfster]
-  bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental]
+  bfster check [ARQUIVO.bfster] [--json] [--timings]
+  bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental] [--timings]
   bfster interpret [ARQUIVO.bfster] [--stats] [-- ARG...]
   bfster run [ARQUIVO.bfster] [--release] [--stats] [-- ARG...]
   bfster bench [ARQUIVO.bfster] [--runs N] [--goal-ms MS] [--expect LINHA] [--json] [-- ARG...]
@@ -53,6 +53,8 @@ struct Options {
     no_gc: bool,
     incremental: bool,
     selection: Option<selection::Mode>,
+    json: bool,
+    timings: bool,
     verify: bool,
     args: Vec<String>,
     bench: bench::Options,
@@ -82,6 +84,8 @@ fn cli() -> Result<u8> {
             "--expect" if cmd == "bench" => {
                 options.bench.expect = Some(args.next().ok_or("faltou saída esperada")?)
             }
+            "--json" if cmd == "check" => options.json = true,
+            "--timings" if matches!(cmd, "build" | "check" | "interpret") => options.timings = true,
             "--json" if cmd == "bench" => options.bench.json = true,
             "--" if matches!(cmd, "run" | "interpret" | "bench") => {
                 options.args.extend(args);
@@ -261,6 +265,7 @@ fn cli() -> Result<u8> {
     Ok(0)
 }
 fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -> Result<u8> {
+    let mut trace = bfster::profile::Trace::new(options.timings);
     let Options {
         release,
         emit,
@@ -294,6 +299,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
                 name
             })
     });
+    trace.enter("source_cache");
     let source_key = if cfg!(target_os = "linux") && options.incremental {
         incremental::source_key(file, &src)
     } else {
@@ -303,6 +309,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         let opts = ["frontend", if options.no_gc { "no-gc" } else { "gc" }];
         let entry = incremental::Snapshot::new(&path, key, release, &opts)?;
         if entry.matches(&path) {
+            trace.count("source_hit", 1);
             eprintln!("sem alterações, build reutilizado");
             println!("{}", path.display());
             return Ok(0);
@@ -311,20 +318,48 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
     } else {
         None
     };
-    let mut program = analyze_at(&src, file.parent()).map_err(err)?;
-    if options.no_gc
-        && let Some(site) = program.gc_site
-    {
-        return Err(err(bfster::lexer::Token::new(site, " ")
-            .err("--no-gc proíbe operações e tipos gerenciados"))
-        .into());
+    let checked = analyze_traced(&src, file.parent(), &mut trace).and_then(|program| {
+        if options.no_gc
+            && let Some(site) = program.gc_site
+        {
+            trace.enter("policy");
+            return Err(bfster::lexer::Token::new(site, " ")
+                .err("--no-gc proíbe operações e tipos gerenciados"));
+        }
+        Ok(program)
+    });
+    if options.json {
+        let response = match &checked {
+            Ok(p) => {
+                serde_json::json!({"ok":true,"functions":p.functions.len(),"reachable":p.reachable.len()})
+            }
+            Err(e) => {
+                let start = src.floor_char_boundary(e.pos.min(src.len()));
+                let end = src.ceil_char_boundary(start.saturating_add(e.len).min(src.len()));
+                let (line, column) = bfster::line_col(&src, start);
+                let utf16 = src[..start]
+                    .rsplit('\n')
+                    .next()
+                    .unwrap()
+                    .encode_utf16()
+                    .count();
+                serde_json::json!({"ok":false,"phase":trace.phase,"message":e.msg,"start_byte":start,"end_byte":end,"line":line,"column":column,"utf16_column":utf16})
+            }
+        };
+        println!(
+            "{}",
+            serde_json::json!({"schema":"bfster.check.v1","file":file,"result":response})
+        );
+        return Ok(u8::from(checked.is_err()));
     }
+    let mut program = checked.map_err(err)?;
     if cmd == "expand" {
         print!("{}", bfster::expand::listing(&src).map_err(err)?);
         return Ok(0);
     }
     if matches!(cmd, "interpret" | "mir-exec") {
         use bfster::mir::executable::{Failure, LowerError, lower};
+        trace.enter("executable_mir");
         let image = match lower(&program, &src) {
             Ok(image) => image,
             Err(LowerError::Invalid(e)) => return Err(e.into()),
@@ -337,6 +372,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             println!("{image:#?}");
             return Ok(0);
         }
+        trace.enter("interpret");
         return match image.run(&options.args, &mut std::io::stdout().lock(), 1_000_000) {
             Ok(report) => {
                 if options.stats {
@@ -367,11 +403,13 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         println!("ok {}", file.display());
         return Ok(0);
     }
+    trace.enter("fold");
     if release {
         for f in &mut program.functions {
             fold::optimize(&mut f.body)
         }
     }
+    trace.enter("emit");
     let c = backend::emit(&program, &src, release);
     if emit {
         if output.is_some() {
@@ -423,6 +461,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         flags.push("-pthread")
     }
     // A source miss may still emit identical C (e.g. an unused helper).
+    trace.enter("native_cache");
     let snapshot = if options.incremental {
         let entry = incremental::Snapshot::new(&path, &c, release, &flags)?;
         if entry.matches(&path) {
@@ -431,6 +470,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             {
                 source.save(&path)?;
             }
+            trace.count("native_hit", 1);
             eprintln!("sem alterações, build reutilizado");
             println!("{}", path.display());
             return Ok(0);
@@ -454,6 +494,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             include_bytes!(concat!(env!("OUT_DIR"), "/matrix.o")),
         )?;
     }
+    trace.enter("cc_link");
     let mut child = cc()
         .args(flags)
         .args(["-", "-o"])
@@ -475,6 +516,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         return Err("backend C falhou".into());
     }
     written?;
+    trace.enter("publish");
     if cmd == "bench" {
         return bench::run(&bin, file, &options.args, &options.bench);
     }

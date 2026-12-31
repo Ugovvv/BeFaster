@@ -14,6 +14,7 @@ pub mod lexer;
 pub mod lsp;
 pub mod mir;
 pub mod parser;
+pub mod profile;
 
 #[derive(Debug)]
 pub struct Error {
@@ -32,16 +33,32 @@ pub fn analyze_at(source: &str, dir: Option<&std::path::Path>) -> Result<hir::Pr
 fn analyze_cached(
     source: &str,
     dir: Option<&std::path::Path>,
+    cache: Option<&mut parser::Cache>,
+) -> Result<hir::Program> {
+    analyze_request(source, dir, cache, &mut profile::Trace::default())
+}
+pub fn analyze_traced(
+    source: &str,
+    dir: Option<&std::path::Path>,
+    trace: &mut profile::Trace,
+) -> Result<hir::Program> {
+    analyze_request(source, dir, None, trace)
+}
+fn analyze_request(
+    source: &str,
+    dir: Option<&std::path::Path>,
     mut cache: Option<&mut parser::Cache>,
+    trace: &mut profile::Trace,
 ) -> Result<hir::Program> {
     if let Some(c) = cache.as_deref_mut() {
         c.begin();
     }
-    let mut ast = parser::parse_with_cache(
-        lexer::lex(source)?,
-        cache.as_deref_mut(),
-        std::path::Path::new(""),
-    )?;
+    trace.enter("lex");
+    let tokens = lexer::lex(source)?;
+    trace.count("tokens", tokens.len());
+    trace.enter("parse");
+    let mut ast = parser::parse_with_cache(tokens, cache.as_deref_mut(), std::path::Path::new(""))?;
+    trace.enter("modules");
     let offset = source.len() + 1 + parser::STD.iter().map(|(_, s)| s.len() + 1).sum::<usize>();
     let files = modules::load(&mut ast, dir, offset, cache)?;
     // Nested generic calls can share their original source position in
@@ -52,7 +69,10 @@ fn analyze_cached(
             f.name.pos = usize::MAX - i;
         }
     }
-    let mut program = check::check(ast).map_err(|e| {
+    trace.count("functions", ast.functions.len());
+    trace.count("modules", files.len());
+    trace.enter("signatures");
+    let mut program = check::check_traced(ast, trace).map_err(|e| {
         if let Some((span, name, path, src)) = files.iter().find(|(r, ..)| r.contains(&e.pos)) {
             let mut error = e;
             error.pos -= span.start;
@@ -74,6 +94,8 @@ fn analyze_cached(
                 .map_or(0, |(_, name, ..)| name.pos),
         );
     }
+    trace.enter("locations");
+    trace.count("reachable", program.reachable.len());
     for f in &program.functions {
         if let Some((span, _, path, src)) =
             files.iter().find(|(span, ..)| span.contains(&f.name.pos))
@@ -91,6 +113,7 @@ fn analyze_cached(
         }
     }
     program.symbols.retain(|s| s.token.pos < source.len());
+    trace.enter("dispatch");
     Ok(program)
 }
 pub fn line_col(source: &str, pos: usize) -> (usize, usize) {

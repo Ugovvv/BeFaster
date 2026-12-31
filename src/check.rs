@@ -85,6 +85,9 @@ fn expect(t: &Token, want: Type, got: Type) -> Result<()> {
     }
 }
 pub fn check(unit: ast::Unit) -> Result<Program> {
+    check_traced(unit, &mut crate::profile::Trace::default())
+}
+pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -> Result<Program> {
     let ast = unit.functions;
     let mut c = Checker {
         named: HashMap::new(),
@@ -204,6 +207,7 @@ pub fn check(unit: ast::Unit) -> Result<Program> {
     let mut gc_site = None;
     let mut functions = vec![];
     for f in ast {
+        trace.enter("typing");
         let sig = c.sigs[&f.name.text].clone();
         c.result = sig.result;
         c.scopes.push(HashMap::new());
@@ -213,6 +217,7 @@ pub fn check(unit: ast::Unit) -> Result<Program> {
             args.push((id.pos, ty));
         }
         let mut body = c.statements(&f.body)?;
+        trace.enter("mir");
         let graph = crate::mir::Graph::lower(&body);
         if matches!(sig.result, Type::Weak)
             || args
@@ -222,6 +227,7 @@ pub fn check(unit: ast::Unit) -> Result<Program> {
             gc_site.get_or_insert(f.name.pos);
         }
         gc_site = gc_site.or(graph.gc_site);
+        trace.enter("ownership");
         effects.record(f.name.pos, &graph);
         let falls_through = graph.verify(&args, &c.symbols)?;
         if falls_through && sig.result != Type::Void {
@@ -245,6 +251,7 @@ pub fn check(unit: ast::Unit) -> Result<Program> {
             body,
         });
     }
+    trace.enter("effects");
     let reachable = effects.verify(c.sigs["main"].id)?;
     c.symbols.sort_unstable_by_key(|s| s.token.pos);
     c.symbols.dedup_by_key(|s| s.token.pos);
