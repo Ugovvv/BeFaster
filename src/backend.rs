@@ -51,22 +51,11 @@ pub fn emit(program: &Program, source: &str, release: bool) -> String {
             .iter()
             .filter(|f| program.reachable.contains(&f.name.pos))
     };
-    let mut c = Emitter {
+    let mut c = emitter(
+        source,
         release,
-        safe_indices: vec![],
-        out: String::new(),
-        gc: used().any(|f| f.args.iter().any(|(_, ty)| *ty == Type::Gc)),
-        tasks: false,
-        matrix: false,
-        vector: false,
-        loops: 0,
-        stream: false,
-        text: false,
-        words: false,
-        parallel: Default::default(),
-        temp: 0,
-        lines: source.match_indices('\n').map(|(p, _)| p).collect(),
-    };
+        used().any(|f| f.args.iter().any(|(_, ty)| *ty == Type::Gc)),
+    );
     for (id, r) in program.records.iter().enumerate() {
         c.line("typedef struct {");
         for (i, (_, ty)) in r.fields.iter().enumerate() {
@@ -574,4 +563,81 @@ fn operation(ty: Type, op: &str, x: &str, y: &str, line: usize) -> String {
     } else {
         format!("{x} {op} {y}")
     }
+}
+
+fn emitter(source: &str, release: bool, gc: bool) -> Emitter {
+    Emitter {
+        release,
+        safe_indices: vec![],
+        out: String::new(),
+        gc,
+        tasks: false,
+        matrix: false,
+        vector: false,
+        loops: 0,
+        stream: false,
+        text: false,
+        words: false,
+        parallel: Default::default(),
+        temp: 0,
+        lines: source.match_indices('\n').map(|(p, _)| p).collect(),
+    }
+}
+
+/// Isolate scalar functions while preserving the normal checked-C lowering.
+/// The program is rechecked before lookup. No caller embeds a callee's body.
+pub struct Units {
+    pub header: String,
+    pub bodies: Vec<String>,
+}
+pub fn units(program: &Program, source: &str) -> Option<Units> {
+    if !program.records.is_empty() || program.reachable.len() > 1024 {
+        return None;
+    }
+    let image = crate::mir::executable::lower(program, source).ok()?;
+    let used = program
+        .functions
+        .iter()
+        .filter(|f| program.reachable.contains(&f.name.pos));
+    let prototypes: std::collections::BTreeMap<_, _> = used
+        .clone()
+        .map(|f| {
+            (
+                f.name.pos,
+                signature(f).trim_start_matches("static ").to_owned(),
+            )
+        })
+        .collect();
+    let header = concat!(
+        "#define BF_SEPARATE 1\n",
+        include_str!("runtime.h"),
+        "\n#define bf_flush() ((void)0)\n"
+    )
+    .to_owned();
+    let mut c = emitter(source, true, false);
+    let mut bodies = Vec::new();
+    for f in used {
+        let id = f.name.pos;
+        c.temp = 0;
+        for callee in image.callees(id) {
+            writeln!(c.out, "{};", prototypes.get(&callee)?).unwrap();
+        }
+        writeln!(c.out, "{} {{", prototypes[&id]).unwrap();
+        c.block(&f.body);
+        c.line("}");
+        // These runtime services keep additional TU-local state.
+        if c.gc || c.tasks || c.matrix || c.vector || c.stream || c.text || !c.parallel.is_empty() {
+            return None;
+        }
+        if f.name.text == "main" {
+            let result = if f.result == Type::Void {
+                format!("f{id}(); return 0;")
+            } else {
+                format!("return f{id}();")
+            };
+            writeln!(c.out,"int bf_argc; char **bf_argv;\nint main(int argc,char **argv){{bf_argc=argc;bf_argv=argv;{result}}}").unwrap();
+        }
+        bodies.push(std::mem::take(&mut c.out));
+    }
+    Some(Units { header, bodies })
 }

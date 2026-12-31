@@ -161,8 +161,13 @@ static inline int32_t checked_index(int32_t i, int32_t length, int line) {
     return i;
 }
 
+#ifdef BF_SEPARATE
+extern int bf_argc;
+extern char **bf_argv;
+#else
 static int bf_argc;
 static char **bf_argv;
+#endif
 static int32_t arg_i32(int32_t index, int32_t fallback, int line) {
     if (index < 0) fail(line, "índice de argumento negativo");
     if (index >= bf_argc - 1) return fallback;

@@ -1,6 +1,8 @@
 mod bench;
 mod incremental;
 mod selection;
+#[cfg(target_os = "linux")]
+mod units;
 mod validate;
 use bfster::{analyze_traced, backend, diagnostic, fold};
 use std::{
@@ -18,7 +20,7 @@ const HELP: &str = "bfster — BeFaster
   bfster std [MÓDULO]
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
   bfster check [ARQUIVO.bfster] [--json] [--timings]
-  bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental] [--timings]
+  bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units] [--timings]
   bfster smt [ARQUIVO.bfster]
   bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM]
   bfster interpret [ARQUIVO.bfster] [--stats] [-- ARG...]
@@ -59,6 +61,7 @@ struct Options {
     range: Option<(i32, i32)>,
     json: bool,
     timings: bool,
+    units: bool,
     verify: bool,
     args: Vec<String>,
     bench: bench::Options,
@@ -110,6 +113,7 @@ fn cli() -> Result<u8> {
                     selection::Mode::Audit
                 });
             }
+            "--units" if cmd == "build" => options.units = true,
             "--incremental" if cmd == "build" => options.incremental = true,
             "--no-gc" if matches!(cmd, "check" | "build" | "test" | "run" | "bench") => {
                 options.no_gc = true
@@ -298,6 +302,9 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         }
         return Ok(0);
     }
+    if options.units && (options.incremental || emit || !release || !cfg!(target_os = "linux")) {
+        return Err("--units requer Linux e build --release sem --incremental ou --emit-c".into());
+    }
     if options.incremental && (emit || output.is_some()) {
         return Err("use --incremental com a saída padrão, sem --emit-c e sem -o".into());
     }
@@ -436,6 +443,19 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         }
     }
     trace.enter("emit");
+    #[cfg(target_os = "linux")]
+    if options.units {
+        if let Some(parts) = backend::units(&program, &src) {
+            if path.extension().is_some_and(|s| s == "bfster") || path.is_dir() {
+                return Err("destino inválido para binário".into());
+            }
+            units::build(parts, &path, &mut trace)?;
+            println!("{}", path.display());
+            return Ok(0);
+        }
+        trace.count("units_fallback", 1);
+        eprintln!("--units: programa fora do subconjunto, compilação completa");
+    }
     let c = backend::emit(&program, &src, release);
     if emit {
         if output.is_some() {

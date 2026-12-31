@@ -412,3 +412,16 @@ impl Image {
             })
     }
 }
+
+impl Image {
+    pub(crate) fn callees(&self, id: Id) -> std::collections::BTreeSet<Id> {
+        self.functions[&id]
+            .code
+            .iter()
+            .filter_map(|i| match i.op {
+                Op::Call(_, f, _) => Some(f),
+                _ => None,
+            })
+            .collect()
+    }
+}
