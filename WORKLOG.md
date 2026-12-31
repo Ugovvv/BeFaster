@@ -115,3 +115,9 @@ A árvore de cada função agora pode ser reaproveitada no LSP. A verificação 
 - Reproduzidas oito falhas em `eb4a79c` em pasta descartável, incluindo sinal 11 e perda de bytes. [Correções e limites](BETA14_3_ROBUSTNESS.md) incluem detecção de componentes recursivos implementada em BeFaster, cadeias planas, listas largas, expressões primárias, publicação de edições e isolamento dos destinos de compilação.
 - O gerador de C para constantes reduziu o custo dos dois ensaios de listas. A [repetição de edição](benchmarks/beta3/evolution/README.md) de `f29d059` registrou 59,246 ms no p95 em 600 funções e 67,336 ms no p95 no cenário por unidades. O primeiro build por unidades custou 875,85 ms. A revisão não encerra a beta3, não altera artefatos distribuídos nem estabelece superioridade geral entre linguagens.
 - A suíte de 171 testes passou em três configurações. Bootstrap limpo, seed, oráculos, compilação cruzada e limites de cada evidência estão no relatório de robustez. O teste de profundidade foi acrescentado à CI. As próximas frentes são AST e Push em BeFaster, cobertura de ownership no MIR e cache semântico com grafo de invalidação.
+
+## 31/12/2026 — 0.1.4-beta3 · quarta rodada
+
+[Relatório e comandos](BETA14_3_NEXT.md) e [séries de medição](benchmarks/beta3/round4/). O parser de corpos em BeFaster é padrão. A ferramenta continua parcialmente autocompilada. O novo backend direto serve ao subconjunto escalar de Linux x86-64. O cache de análise permanece optativo após medição de custo. Não houve tag, pacote ou mudança da versão publicada.
+
+O conjunto local chegou a 186 testes na configuração padrão. O diferencial passou com 37 controles, 467 execuções históricas, 149 rejeições e nove casos ainda sem suporte no MIR. ASan, UBSan e TSan passaram nos scripts locais. Os seis programas de scripts/platform13.sh passaram em x86-64 sem AVX e ARM64 emulado. A comparação de matriz-vetor é contra a revisão anterior da própria BeFaster.

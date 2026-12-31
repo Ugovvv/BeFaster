@@ -1,5 +1,7 @@
 # BeFaster 0.1.4-beta2 — gramática implementada
 
+Na [quarta rodada da beta3](BETA14_3_NEXT.md) o parser de corpos em BeFaster passa a ser o padrão do código-fonte. Os intervalos de contrato são opções de `bfster smt`. Não há palavras reservadas novas.
+
 **Mudanças da beta3 em desenvolvimento.** `elif` e `else if` avaliam da esquerda para a direita até o primeiro caso verdadeiro. A largura da cadeia, das chamadas e das listas é independente do limite de aninhamento. O parser ainda limita a profundidade a 80 e o custo estrutural por caminho de expressão a 96. Há um [limite de recursão por thread](BETA14_3_ROBUSTNESS.md) de 512 ativações de funções participantes de ciclos.
 
 O arquivo de entrada UTF-8 tem uma única função `main` sem parâmetros. Identificadores usam letras ASCII, dígitos e sublinhado, sem dígito inicial. Palavras da gramática como `fn`, `ret` e `move` são reservadas. Comentários usam `//` ou `/* ... */` sem aninhamento. Texto usa aspas duplas e escapes JSON. NUL é rejeitado.

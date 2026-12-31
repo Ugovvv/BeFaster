@@ -2,6 +2,8 @@
 
 ## Em desenvolvimento para a 0.1.4-beta3
 
+- [Quarta rodada](BETA14_3_NEXT.md) com parser de corpos ativado por padrão, cache de análise, grupos de compilação, alvo ELF experimental, verificação de contratos entre funções e MIR para memória, GC e canais. Inclui especialização matriz-vetor e cancelamento de tarefas por canal.
+
 - [Revisão de robustez](BETA14_3_ROBUSTNESS.md) com identificação de ciclos em BeFaster, profundidade por thread, `elif` plano, listas largas, inicializadores compactos, troca atômica de fontes e locks, temporários fora do projeto e binários por origem.
 - [Ferramentas da segunda rodada](BETA14_3_EVOLUTION.md) com `--timings`, `check --json`, `deps`, `--no-files`, `smt`, `validate`, `--units`, seleção por produto alcançável, coordenadas UTF-16 e MIR para agregados copiáveis.
 - O parser experimental também decide padrões de match, separadores, prefixos, chamadas, índices e fatias em BeFaster.

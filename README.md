@@ -10,6 +10,8 @@ A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o
 
 ## Desenvolvimento da 0.1.4-beta3
 
+A [quarta rodada](BETA14_3_NEXT.md) ativa o parser de corpos em BeFaster, introduz o backend Linux x86-64 sem geração de C e amplia o MIR para vetores, donos aninhados, GC e canais. Inclui contratos SMT e medições do custo de recompilar. Para experimentar o backend direto com ferramentas GNU instaladas, rode `cargo build --release --locked --bin bfster` e `target/release/bfster run examples/fibonacci.bfster --x64`. A ferramenta completa ainda requer Rust e C.
+
 A [revisão de robustez](BETA14_3_ROBUSTNESS.md) cobre recursão, cadeias de `elif`, listas grandes, proteção de fontes e caminhos de saída. O [guia de ferramentas](BETA14_3_EVOLUTION.md) reúne `check --json`, `--no-files`, `deps`, `validate`, `smt`, `--timings` e `build --release --units`. Consulte os [tempos e custos de cache](benchmarks/beta3/evolution/README.md).
 
 O [relatório da beta3](BETA14_3.md) descreve a migração dos blocos para BeFaster, o interpretador independente de MIR, a reutilização de funções no editor e a seleção experimental de testes. Os pacotes da beta2 continuam disponíveis com os comandos daquela versão. Para experimentar as mudanças locais, compile a árvore atual.

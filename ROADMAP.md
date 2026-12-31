@@ -4,6 +4,8 @@
 
 A prévia distribuída é a [0.1.4-beta2](BETA14_2.md). A [beta3 está em desenvolvimento](BETA14_3.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
 
+A [quarta rodada da beta3](BETA14_3_NEXT.md) cobre parte dos critérios das betas 3.1 e 3.2. O trabalho continua na beta3. Os próximos critérios são reduzir o custo de leitura do cache, conferir os nove casos fora do MIR e ampliar o backend direto para dados compostos.
+
 | Versão | Prioridade | Evidência exigida |
 |---|---|---|
 | 0.1.4-beta1 | Núcleo em BeFaster e segurança de memória | Gramática de declarações, ordem de tipos, projeções disjuntas e análise de blocos lineares. [Testes positivos e negativos](BETA14.md) e [sete cargas contra a 0.1.3](benchmarks/beta14/README.md). |

@@ -16,9 +16,11 @@ A [beta2](BETA14_2.md) cobre recuperação de E/S e texto, liberação seletiva 
 
 ### Critérios da próxima prévia
 
-A [primeira rodada](BETA14_3.md) comparou 2.243 entradas com a beta2. Na [segunda rodada](BETA14_3_EVOLUTION.md), 454 programas históricos foram executados, 149 rejeitados estaticamente e 22 permaneceram fora do MIR. Houve 2.270 verificações finitas de folding. O cache sintático do LSP e o cache de objetos escalares Linux têm granularidade de função. Continuam pendentes produtos tipados persistentes, efeitos transversais, cobertura do runtime no MIR e auditoria independente do cache. A [latência de edição](benchmarks/beta3/evolution/README.md) cumpriu o alvo local na segunda rodada, com custo elevado no primeiro build de objetos.
+A [primeira rodada](BETA14_3.md) comparou 2.243 entradas com a beta2. Na [segunda rodada](BETA14_3_EVOLUTION.md), 454 programas históricos foram executados, 149 rejeitados estaticamente e 22 permaneceram fora do MIR. Houve 2.270 verificações finitas de folding. O cache sintático do LSP e o cache de objetos escalares Linux têm granularidade de função. Naquela etapa ficaram pendentes produtos tipados persistentes, efeitos transversais, cobertura do runtime no MIR e auditoria independente do cache. A [latência de edição](benchmarks/beta3/evolution/README.md) cumpriu o alvo local na segunda rodada, com custo elevado no primeiro build de objetos.
 
 A [revisão de robustez](BETA14_3_ROBUSTNESS.md) de `f29d059` passou em 171 testes por configuração local e 3.595 entradas diferenciais em dois caminhos do núcleo. A revisão cobre as oito regressões relatadas, autocompilação parcial e limites explícitos. A substituição atômica aplica-se ao formatador e ao lock de pacotes. Não há garantia geral de escrita atômica no runtime. As medições locais são Linux x86-64. Para o histórico de CI da revisão anterior, veja a [execução 52880516917](https://github.com/Ugovvv/BeFaster/actions/runs/52880516917).
+
+Na [quarta rodada](BETA14_3_NEXT.md), o parser de corpos em BeFaster passou a ser padrão e 467 programas chegaram ao MIR, com nove ainda fora dele. O cache binário de análise é optativo e o grafo de efeitos é refeito após recuperar funções. O modelo de tarefas é serial. A independência de C está demonstrada para geração de programas escalares Linux x86-64 com as e ld. O bootstrap completo, o compilador principal e a cobertura de todos os tipos ainda dependem de trabalho adicional.
 
 ## Mudanças verificáveis da 0.1.4-beta1
 

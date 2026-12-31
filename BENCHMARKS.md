@@ -1,5 +1,7 @@
 # Desempenho da BeFaster
 
+A [quarta rodada](BETA14_3_NEXT.md) compara builds após uma edição, mede separadamente análise com e sem cache e compara a multiplicação por uma coluna com a revisão anterior. As séries brutas estão em [benchmarks/beta3/round4](benchmarks/beta3/round4/).
+
 A [segunda rodada da beta3](benchmarks/beta3/evolution/README.md) compara o ciclo de edição, LSP e tempo de recompilação por função. A [revisão posterior](BETA14_3_ROBUSTNESS.md) mede o custo de compilar e executar listas grandes em debug.
 
 O [estudo da 0.1.4-beta2](benchmarks/beta14_gc/README.md) mede 12 cenários de coleta, tempo de processo, retenção e pausas. O [levantamento externo](RESEARCH.md) analisa resultados publicados por Blood e Rattle.
