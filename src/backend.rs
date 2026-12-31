@@ -45,6 +45,16 @@ pub fn generate(program: &Program, source: &str) -> String {
     emit(program, source, false)
 }
 pub fn emit(program: &Program, source: &str, release: bool) -> String {
+    emit_impl(program, source, release, false)
+}
+
+// Only compare the canonical representation. The compiler and the seed
+// generator continue to see the original source-position identifiers.
+pub fn selection_product(program: &Program, source: &str, release: bool) -> String {
+    emit_impl(program, source, release, true)
+}
+
+fn emit_impl(program: &Program, source: &str, release: bool, canonical: bool) -> String {
     let used = || {
         program
             .functions
@@ -143,8 +153,18 @@ pub fn emit(program: &Program, source: &str, release: bool) -> String {
         out.push_str(include_str!("gc.h"));
         main.push_str(" bf_shutdown();")
     }
+    writeln!(c.out,"int main(int argc, char **argv) {{ bf_argc = argc; bf_argv = argv; {main} report_stats(); return result; }}").unwrap();
+    if canonical && c.parallel.is_empty() && program.records.is_empty() {
+        let names = used()
+            .enumerate()
+            .map(|(slot, f)| (f.name.pos, slot))
+            .collect();
+        if let Some(body) = unit_symbols(&c.out, &names) {
+            out.push_str(&body);
+            return out;
+        }
+    }
     out.push_str(&c.out);
-    writeln!(out,"int main(int argc, char **argv) {{ bf_argc = argc; bf_argv = argv; {main} report_stats(); return result; }}").unwrap();
     out
 }
 struct Emitter {
@@ -645,6 +665,57 @@ fn emitter(source: &str, release: bool, gc: bool) -> Emitter {
     }
 }
 
+// Position-derived symbols are useful in --emit-c, but shifting one byte
+// would invalidate every later object. Only rewrite complete identifiers in
+// compiler-generated unit bodies. Leave literals and diagnostic lines intact.
+// Unknown function IDs disable the split instead of guessing a binding.
+fn unit_symbols(body: &str, functions: &std::collections::BTreeMap<Id, usize>) -> Option<String> {
+    let mut locals = std::collections::BTreeMap::new();
+    let mut out = String::with_capacity(body.len());
+    let bytes = body.as_bytes();
+    let mut i = 0;
+    let mut start = 0;
+    while i < bytes.len() {
+        let first = bytes[i];
+        if matches!(first, b'"' | b'\'') {
+            i += 1;
+            while *bytes.get(i)? != first {
+                if bytes[i] == b'\\' {
+                    i += 1;
+                }
+                i += 1;
+            }
+            i += 1;
+            continue;
+        }
+        if !(first.is_ascii_alphanumeric() || first == b'_') {
+            i += 1;
+            continue;
+        }
+        let left = i;
+        while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+            i += 1;
+        }
+        let token = &body[left..i];
+        let prefix = token.trim_end_matches(|c: char| c.is_ascii_digit());
+        if prefix.len() == token.len() || !matches!(prefix, "f" | "v" | "init" | "more" | "i") {
+            continue;
+        }
+        let id = token[prefix.len()..].parse::<Id>().ok()?;
+        let slot = if prefix == "f" {
+            *functions.get(&id)?
+        } else {
+            let next = locals.len();
+            *locals.entry(id).or_insert(next)
+        };
+        out.push_str(&body[start..left]);
+        write!(out, "bf_unit_{prefix}{slot}").unwrap();
+        start = i;
+    }
+    out.push_str(&body[start..]);
+    Some(out)
+}
+
 /// Isolate scalar functions while preserving the normal checked-C lowering.
 /// The program is rechecked before lookup. No caller embeds a callee's body.
 pub struct Units {
@@ -668,6 +739,11 @@ pub fn units(program: &Program, source: &str) -> Option<Units> {
                 signature(f).trim_start_matches("static ").to_owned(),
             )
         })
+        .collect();
+    let names = used
+        .clone()
+        .enumerate()
+        .map(|(slot, f)| (f.name.pos, slot))
         .collect();
     let header = concat!(
         "#define BF_SEPARATE 1\n",
@@ -704,7 +780,8 @@ pub fn units(program: &Program, source: &str) -> Option<Units> {
             };
             writeln!(c.out,"int bf_argc; char **bf_argv;\nint main(int argc,char **argv){{bf_argc=argc;bf_argv=argv;{result}}}").unwrap();
         }
-        bodies.push(std::mem::take(&mut c.out));
+        bodies.push(unit_symbols(&c.out, &names)?);
+        c.out.clear();
     }
     Some(Units { header, bodies })
 }

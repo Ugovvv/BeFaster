@@ -126,3 +126,38 @@ fn grouped_objects_only_invalidate_the_edited_group() {
         assert!(!build(d, flags).status.success());
     }
 }
+
+#[test]
+fn shifting_bytes_preserves_unrelated_objects_but_moving_a_trap_updates_lines() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let code = |x: &str, pad: &str| {
+        format!(
+            r#"fn delta():i32{{ret {x}}}
+{pad}fn calc(x:i32):i32{{val y=x+delta();ret 42/y}}
+fn main(){{@::out("v12 init9 f3 more8 i4",calc(@::arg(0,0)))}}"#
+        )
+    };
+    for (x, hits, result) in [("3", 0, "1"), ("100", 2, "0"), ("3", 3, "1")] {
+        fs::write(d.join("app.bfster"), code(x, "")).unwrap();
+        compare(
+            d,
+            &format!("v12 init9 f3 more8 i4 {result}\n"),
+            hits,
+            3 - hits,
+        );
+    }
+    for (pad, line) in [("", 2), ("\n\n", 4)] {
+        fs::write(d.join("app.bfster"), code("3", pad)).unwrap();
+        assert!(build(d, &["--units"]).status.success());
+        let r = Command::new(d.join(".bfster/release/app"))
+            .arg("-3")
+            .output()
+            .unwrap();
+        assert_eq!(r.status.code(), Some(101));
+        assert_eq!(
+            String::from_utf8(r.stderr).unwrap(),
+            format!("BeFaster: linha {line}: divisão por zero\n")
+        );
+    }
+}
