@@ -22,6 +22,8 @@ A [revisão de robustez](BETA14_3_ROBUSTNESS.md) de `f29d059` passou em 171 test
 
 Na [quarta rodada](BETA14_3_NEXT.md), o parser de corpos em BeFaster passou a ser padrão e 467 programas chegaram ao MIR, com nove ainda fora dele. O cache binário de análise é optativo e o grafo de efeitos é refeito após recuperar funções. O modelo de tarefas é serial. A independência de C está demonstrada para geração de programas escalares Linux x86-64 com as e ld. O bootstrap completo, o compilador principal e a cobertura de todos os tipos ainda dependem de trabalho adicional.
 
+Na [quinta rodada](BETA14_3_REVIEW.md), o MIR executou os 476 programas aceitos dos 625 históricos. Cinco cargas usaram tamanho reduzido. A validação diferencial passou a comparar também backends nativos por opção do usuário. O alvo direto continua restrito a Linux x86-64 e a um subconjunto de operações. Reproduzir a saída do tradutor com entradas embutidas cobre parte do bootstrap. A ferramenta completa continua dependendo de Rust e C.
+
 ## Mudanças verificáveis da 0.1.4-beta1
 
 - **Autocompilação.** A gramática de declarações, a ordenação de tipos por valor e parte da análise de empréstimos passaram para [BeFaster](compiler/core.bfster). O [guia da prévia](BETA14.md) lista as fronteiras com Rust e C e os comandos de reprodução.

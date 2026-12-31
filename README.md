@@ -10,6 +10,18 @@ A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o
 
 ## Desenvolvimento da 0.1.4-beta3
 
+A [quinta rodada](BETA14_3_REVIEW.md) cobre todos os programas aceitos do corpus histórico no MIR. Em Linux x86-64, compare a saída antes e depois da otimização, com e sem geração de C. Execute somente fontes confiáveis.
+
+```sh
+cargo build --release --locked --bin bfster
+bf=target/release/bfster
+"$bf" validate examples/sieve.bfster --range 0 32 --native --x64
+"$bf" run examples/merge_sort.bfster --x64 --release -- 200000
+python3 scripts/seed_direct.py "$bf"
+```
+
+Sem `--native` e `--x64`, `validate` compara apenas as duas versões do MIR. O experimento com o tradutor de bootstrap usa entradas embutidas e compara quatro arquivos byte a byte.
+
 A [quarta rodada](BETA14_3_NEXT.md) ativa o parser de corpos em BeFaster, introduz o backend Linux x86-64 sem geração de C e amplia o MIR para vetores, donos aninhados, GC e canais. Inclui contratos SMT e medições do custo de recompilar. Para experimentar o backend direto com ferramentas GNU instaladas, rode `cargo build --release --locked --bin bfster` e `target/release/bfster run examples/fibonacci.bfster --x64`. A ferramenta completa ainda requer Rust e C.
 
 A [revisão de robustez](BETA14_3_ROBUSTNESS.md) cobre recursão, cadeias de `elif`, listas grandes, proteção de fontes e caminhos de saída. O [guia de ferramentas](BETA14_3_EVOLUTION.md) reúne `check --json`, `--no-files`, `deps`, `validate`, `smt`, `--timings` e `build --release --units`. Consulte os [tempos e custos de cache](benchmarks/beta3/evolution/README.md).

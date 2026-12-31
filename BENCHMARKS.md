@@ -1,5 +1,7 @@
 # Desempenho da BeFaster
 
+A [quinta rodada](BETA14_3_REVIEW.md) distingue latência de edição, verificação, compilação completa e execução. Inclui os [dados brutos](benchmarks/beta3/fifth) de crivo e merge sort no backend C, no x64, em C++ e em Rust.
+
 A [quarta rodada](BETA14_3_NEXT.md) compara builds após uma edição, mede separadamente análise com e sem cache e compara a multiplicação por uma coluna com a revisão anterior. As séries brutas estão em [benchmarks/beta3/round4](benchmarks/beta3/round4/).
 
 A [segunda rodada da beta3](benchmarks/beta3/evolution/README.md) compara o ciclo de edição, LSP e tempo de recompilação por função. A [revisão posterior](BETA14_3_ROBUSTNESS.md) mede o custo de compilar e executar listas grandes em debug.

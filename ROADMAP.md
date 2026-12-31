@@ -4,7 +4,7 @@
 
 A prévia distribuída é a [0.1.4-beta2](BETA14_2.md). A [beta3 está em desenvolvimento](BETA14_3.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
 
-A [quarta rodada da beta3](BETA14_3_NEXT.md) cobre parte dos critérios das betas 3.1 e 3.2. O trabalho continua na beta3. Os próximos critérios são reduzir o custo de leitura do cache, conferir os nove casos fora do MIR e ampliar o backend direto para dados compostos.
+A [quinta rodada da beta3](BETA14_3_REVIEW.md) completou a cobertura histórica do MIR e reduziu o custo do cache de verificação. Antes de empacotar, medir o caminho padrão sob carga controlada, comparar seleção e execução integral em mais projetos e revisar as fronteiras do interpretador.
 
 | Versão | Prioridade | Evidência exigida |
 |---|---|---|
@@ -20,7 +20,7 @@ Veja os experimentos propostos a partir de [Blood e Rattle](RESEARCH.md).
 
 ### Critérios que permanecem abertos
 
-A [revisão atual](BETA14_3_ROBUSTNESS.md) permanece na beta3. O próximo passo do self-hosting é levar nomes qualificados, campos e expansão de Push ao núcleo. Depois, separar a arena de AST da interface de Rust, comparar os diagnósticos e migrar a tipagem e o lowering por operação. Para reduzir a dependência de C, a fronteira proposta é o MIR verificado com execução diferencial antes de tentar um backend nativo alternativo. A [pesquisa de alternativas](RESEARCH_BETA3.md) registra critérios de correção, custo e ABI.
+O [núcleo em BeFaster](compiler/core.bfster) já resolve precedência, vínculos, caminhos e parte da visita de módulos. As próximas migrações são a materialização dos nós completos e a tipagem por operação. O [alvo direto](src/mir/executable/x64.rs) executa os testes do núcleo e o tradutor com entrada embutida. Faltam os serviços de execução e a independência da própria ferramenta. A [pesquisa de alternativas](RESEARCH_BETA3.md) registra critérios de correção, custo e ABI.
 
 A comparação com 16 linguagens fica para uma etapa própria. Começar por duas ou três, cada qual com uma pergunta delimitada. Exemplos são latência de diagnóstico após editar um módulo em 10 mil linhas contra Rust, compilação e linkedição de 32 funções contra C++ e produto matricial com caudas contra BLAS. Publicar fontes equivalentes, tolerâncias, distribuição de tempos, versões, threads, memória e casos perdidos. Não agregar as razões em um índice de superioridade geral.
 

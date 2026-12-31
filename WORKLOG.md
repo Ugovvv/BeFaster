@@ -121,3 +121,7 @@ A árvore de cada função agora pode ser reaproveitada no LSP. A verificação 
 [Relatório e comandos](BETA14_3_NEXT.md) e [séries de medição](benchmarks/beta3/round4/). O parser de corpos em BeFaster é padrão. A ferramenta continua parcialmente autocompilada. O novo backend direto serve ao subconjunto escalar de Linux x86-64. O cache de análise permanece optativo após medição de custo. Não houve tag, pacote ou mudança da versão publicada.
 
 O conjunto local chegou a 186 testes na configuração padrão. O diferencial passou com 37 controles, 467 execuções históricas, 149 rejeições e nove casos ainda sem suporte no MIR. ASan, UBSan e TSan passaram nos scripts locais. Os seis programas de scripts/platform13.sh passaram em x86-64 sem AVX e ARM64 emulado. A comparação de matriz-vetor é contra a revisão anterior da própria BeFaster.
+
+## 31/12/2026 · 0.1.4-beta3, quinta rodada
+
+[Relatório, lacunas e comandos](BETA14_3_REVIEW.md). A suíte padrão local passou em 199 testes. Foram executados os 476 programas aceitos do corpus histórico no MIR e 458 no x64. Os testes de autonomia reproduziram a gramática e as quatro saídas do tradutor com entrada embutida. O caminho de verificação incremental ficou menor em disco. A latência da compilação via C sob carga segue acima da meta. A distribuição continua na beta2.

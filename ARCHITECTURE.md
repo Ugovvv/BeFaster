@@ -2,6 +2,14 @@
 
 O [guia da beta1](BETA14.md) delimita a parte autocompilável. A tabela abaixo lista a responsabilidade de cada componente em conjunto com o núcleo nativo.
 
+## Verificação e execução na quinta rodada
+
+O [núcleo](compiler/core.bfster) usa `ast_build` para reduzir operadores e ligar seus filhos em uma passagem. `module_visit` decide entre visita, reaproveitamento e erros de ciclo ou nome. Rust conserva a leitura, os caminhos canônicos, a materialização das árvores e os diagnósticos. O [ensaio do tradutor](scripts/seed_direct.py) preserva as funções de `seed.bfster` e substitui o ponto de entrada por uma chamada sobre um literal.
+
+O [cache de análise](src/semantic.rs) mantém contextos separados para artefatos completos e para o sumário de `check --cache`. Os sumários registram efeitos e posição de uso do GC. A análise recompõe o grafo global e só devolve um relatório. `--no-files` continua usando o artefato completo. A chave inclui posições. Um deslocamento pode perder acertos para preservar os diagnósticos.
+
+A [validação diferencial](src/validate.rs) parte de um programa tipado. A primeira imagem executável precede o folding. A segunda é verificada após a transformação. Cada imagem pode produzir assembly independente do C. Os dois caminhos C partem da representação tipada correspondente. O [comparador](src/validate_native.rs) conserva saída parcial, término e diagnósticos por entrada. Veja [limites e reprodução](BETA14_3_REVIEW.md).
+
 ## Contratos do runtime
 
 A [política de retenção](compiler/policy.bfster) é compilada pelo seed. O coletor C só aplica essa política na coleta explícita com redução de capacidade. Os modos de código emitido e objeto compartilhado usam a mesma fonte. Os intrínsecos recuperáveis comunicam um código e um ponteiro de saída. O backend inicia a variante zerada e publica a carga de sucesso somente após a operação. A [beta2](BETA14_2.md) define os limites da recuperação.

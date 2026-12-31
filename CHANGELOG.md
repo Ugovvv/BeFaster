@@ -2,6 +2,8 @@
 
 ## Em desenvolvimento para a 0.1.4-beta3
 
+- [Quinta rodada](BETA14_3_REVIEW.md) com validação diferencial em até seis configurações, MIR para f64 e referências, sumários de verificação, testes seletivos de texto, construção de árvores em uma passagem, arrays e UTF-8 no alvo direto e reprodução do tradutor com entradas embutidas.
+
 - [Quarta rodada](BETA14_3_NEXT.md) com parser de corpos ativado por padrão, cache de análise, grupos de compilação, alvo ELF experimental, verificação de contratos entre funções e MIR para memória, GC e canais. Inclui especialização matriz-vetor e cancelamento de tarefas por canal.
 
 - [Revisão de robustez](BETA14_3_ROBUSTNESS.md) com identificação de ciclos em BeFaster, profundidade por thread, `elif` plano, listas largas, inicializadores compactos, troca atômica de fontes e locks, temporários fora do projeto e binários por origem.
