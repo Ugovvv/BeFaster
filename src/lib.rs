@@ -27,9 +27,23 @@ pub fn analyze(source: &str) -> Result<hir::Program> {
     analyze_at(source, None)
 }
 pub fn analyze_at(source: &str, dir: Option<&std::path::Path>) -> Result<hir::Program> {
-    let mut ast = parser::parse(lexer::lex(source)?)?;
+    analyze_cached(source, dir, None)
+}
+fn analyze_cached(
+    source: &str,
+    dir: Option<&std::path::Path>,
+    mut cache: Option<&mut parser::Cache>,
+) -> Result<hir::Program> {
+    if let Some(c) = cache.as_deref_mut() {
+        c.begin();
+    }
+    let mut ast = parser::parse_with_cache(
+        lexer::lex(source)?,
+        cache.as_deref_mut(),
+        std::path::Path::new(""),
+    )?;
     let offset = source.len() + 1 + parser::STD.iter().map(|(_, s)| s.len() + 1).sum::<usize>();
-    let files = modules::load(&mut ast, dir, offset)?;
+    let files = modules::load(&mut ast, dir, offset, cache)?;
     // Nested generic calls can share their original source position in
     // several specializations. Keep emitted function IDs globally unique.
     let mut ids = std::collections::HashSet::new();

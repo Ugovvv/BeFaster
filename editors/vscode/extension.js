@@ -7,10 +7,12 @@ let client;
 async function activate(ctx) {
     const compiler = vscode.workspace.getConfiguration('befaster').get('compilerPath');
     const output = vscode.window.createOutputChannel('BeFaster');
-    ctx.subscriptions.push(output);
+    const modules = vscode.workspace.createFileSystemWatcher('**/{*.bfster,bfster.lock}');
+    ctx.subscriptions.push(output, modules);
     client = new LanguageClient('befaster', 'BeFaster', {
         command: compiler, args: ['lsp']
     }, {
+        synchronize: { fileEvents: modules },
         documentSelector: [{ scheme: 'file', language: 'befaster' }]
     });
     for (const action of ['check', 'build', 'run', 'test', 'mir', 'bench', 'stats', 'expand']) {

@@ -11,8 +11,14 @@ use std::{
 };
 
 pub type Source = (Range<usize>, Token, PathBuf, String);
-pub fn load(ast: &mut parser::Unit, dir: Option<&Path>, start: usize) -> Result<Vec<Source>> {
+pub fn load(
+    ast: &mut parser::Unit,
+    dir: Option<&Path>,
+    start: usize,
+    cache: Option<&mut parser::Cache>,
+) -> Result<Vec<Source>> {
     let mut loader = Loader {
+        cache,
         project: dir,
         offset: start,
         files: vec![],
@@ -34,6 +40,7 @@ pub fn load(ast: &mut parser::Unit, dir: Option<&Path>, start: usize) -> Result<
     Ok(loader.files)
 }
 struct Loader<'a> {
+    cache: Option<&'a mut parser::Cache>,
     project: Option<&'a Path>,
     offset: usize,
     files: Vec<Source>,
@@ -95,10 +102,12 @@ impl Loader<'_> {
         for t in &mut tokens {
             t.pos += start
         }
-        let unit = parser::parse(tokens).map_err(|mut e| {
-            e.pos = e.pos.saturating_sub(start).min(src.len());
-            wrap(e)
-        })?;
+        let unit = parser::parse_with_cache(tokens, self.cache.as_deref_mut(), &path).map_err(
+            |mut e| {
+                e.pos = e.pos.saturating_sub(start).min(src.len());
+                wrap(e)
+            },
+        )?;
         if !unit.types.is_empty() {
             return Err(root.err("módulo externo aceita apenas funções"));
         }

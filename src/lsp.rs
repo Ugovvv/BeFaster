@@ -67,6 +67,7 @@ fn send(out: &mut impl Write, value: V) -> io::Result<()> {
     out.flush()
 }
 
+#[derive(Default)]
 struct Document {
     src: String,
     program: Option<Program>,
@@ -322,10 +323,62 @@ impl Document {
     }
 }
 
+#[derive(Default)]
+struct Opened {
+    document: Document,
+    version: V,
+    syntax: crate::parser::Cache,
+}
+
+impl Opened {
+    fn refresh(&mut self, uri: &str) -> V {
+        let src = &self.document.src;
+        let path = local_file(uri);
+        let mut diagnostics = vec![];
+        self.document.program = match crate::analyze_cached(
+            src,
+            path.as_deref().and_then(std::path::Path::parent),
+            Some(&mut self.syntax),
+        ) {
+            Ok(program) => Some(program),
+            Err(e) => {
+                diagnostics.push(json!({"range":range(src,e.pos,e.len),"message":e.msg,"severity":1,"source":"bfster"}));
+                None
+            }
+        };
+        json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
+            "params":{"uri":uri,"diagnostics":diagnostics,"version":self.version}})
+    }
+
+    fn affected(&self, changes: &V) -> bool {
+        // A previously invalid or missing module can become valid. Deletion,
+        // alias redirection and package changes may affect resolution itself.
+        if self.document.program.is_none() {
+            return true;
+        }
+        let Some(events) = changes.as_array() else {
+            return true;
+        };
+        events.iter().any(|change| {
+            if change["type"] != 2 {
+                return true;
+            }
+            let Some(path) = change["uri"].as_str().and_then(local_file) else {
+                return true;
+            };
+            if path.file_name().is_some_and(|n| n == "bfster.lock") {
+                return true;
+            }
+            path.canonicalize()
+                .map_or(true, |p| self.syntax.depends_on(&p))
+        })
+    }
+}
+
 pub fn serve() -> io::Result<()> {
     let mut input = io::stdin().lock();
     let mut out = io::stdout().lock();
-    let mut docs = HashMap::new();
+    let mut docs = HashMap::<String, Opened>::new();
     let mut shutdown = false;
     loop {
         let mut len = None;
@@ -367,29 +420,29 @@ pub fn serve() -> io::Result<()> {
             "exit" => return Ok(()),
             _ if shutdown => V::Null,
             "textDocument/didOpen" | "textDocument/didChange" | "textDocument/didClose" => {
-                let mut diagnostics = vec![];
-                if method.ends_with("Close") {
+                let message = if method.ends_with("Close") {
                     docs.remove(uri);
+                    json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
+                        "params":{"uri":uri,"diagnostics":[],"version":doc["version"]}})
                 } else {
-                    let src = doc["text"]
+                    let open = docs.entry(uri.to_owned()).or_default();
+                    open.document.src = doc["text"]
                         .as_str()
                         .or_else(|| p["contentChanges"][0]["text"].as_str())
                         .unwrap_or("")
                         .to_owned();
-                    let program = match analyze_doc(&src, uri) {
-                        Ok(program) => Some(program),
-                        Err(e) => {
-                            diagnostics.push(json!({"range":range(&src,e.pos,e.len),"message":e.msg,"severity":1,"source":"bfster"}));
-                            None
-                        }
-                    };
-                    docs.insert(uri.to_owned(), Document { src, program });
+                    open.version = doc["version"].clone();
+                    open.refresh(uri)
+                };
+                send(&mut out, message)?;
+                continue;
+            }
+            "workspace/didChangeWatchedFiles" => {
+                for (uri, open) in &mut docs {
+                    if open.affected(&p["changes"]) {
+                        send(&mut out, open.refresh(uri))?;
+                    }
                 }
-                send(
-                    &mut out,
-                    json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
-                    "params":{"uri":uri,"diagnostics":diagnostics,"version":doc["version"]}}),
-                )?;
                 continue;
             }
             "textDocument/hover"
@@ -398,9 +451,10 @@ pub fn serve() -> io::Result<()> {
             | "textDocument/references"
             | "textDocument/definition"
             | "textDocument/completion"
-            | "textDocument/formatting" => {
-                docs.get(uri).map(|d| d.query(method, p)).unwrap_or(V::Null)
-            }
+            | "textDocument/formatting" => docs
+                .get(uri)
+                .map(|d| d.document.query(method, p))
+                .unwrap_or(V::Null),
             _ => {
                 if !id.is_null() {
                     send(
@@ -469,5 +523,84 @@ mod tests {
         assert_eq!(edits["changes"]["uri"].as_array().unwrap().len(), 3);
         let s = "hello\n🧪x";
         assert_eq!(offset(s, &json!({"line":1,"character":2})), Some(10));
+    }
+
+    #[test]
+    fn function_reuse_matches_clean_analysis_after_each_edit() {
+        let mut open = Opened::default();
+        let uri = "file:///tmp/app.bfster";
+        for (source, hits) in [
+            ("fn f():i32{ret 1} fn main(){@::out(f()+1)}", 0),
+            ("fn f():i32{ret 2} fn main(){@::out(f()+1)}", 1),
+            ("fn f():i32{ret 2} fn main(){@::out(f()+1)}", 2),
+            ("fn f():i64{ret 2} fn main(){@::out(f()+1)}", 1),
+            ("fn f():i64{ret 2} fn main(){@::out(f()+)}", 1),
+            ("fn f():i64{ret 2} fn main(){@::out(f()+1)}", 1),
+            ("// 🧪\nfn f():i64{ret 2} fn main(){@::out(f()+1)}", 0),
+            ("// 🧪\nfn f():i64{ret 2} fn main(){@::out(g()+1)}", 1),
+        ] {
+            open.document.src = source.to_owned();
+            let msg = open.refresh(uri);
+            assert_eq!(open.syntax.hits, hits, "{source}");
+            let diagnostics = &msg["params"]["diagnostics"];
+            match analyze(source) {
+                Ok(clean) => {
+                    assert_eq!(*diagnostics, json!([]));
+                    let warm = open.document.program.as_ref().unwrap();
+                    assert_eq!(
+                        crate::backend::generate(warm, source),
+                        crate::backend::generate(&clean, source)
+                    );
+                }
+                Err(e) => {
+                    assert!(open.document.program.is_none());
+                    assert_eq!(diagnostics[0]["message"], e.msg);
+                    assert_eq!(diagnostics[0]["range"], range(source, e.pos, e.len));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn watch_transitive_module_rechecks_types_and_refreshes_navigation() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        let uri = file_uri(&root.join("main.bfster"));
+        let mid = root.join("middle.bfster");
+        let leaf = root.join("leaf.bfster");
+        std::fs::write(&mid, "use local::leaf\nfn get():i32{ret leaf::n()}").unwrap();
+        std::fs::write(&leaf, "fn n():i32{ret 1}").unwrap();
+        let mut open = Opened::default();
+        open.document.src = "use local::middle\nfn main(){@::out(middle::get())}".into();
+        open.version = json!(7);
+        let msg = open.refresh(&uri);
+        assert_eq!(msg["params"]["diagnostics"], json!([]));
+        assert!(open.affected(&json!([{"uri":file_uri(&leaf),"type":2}])));
+        assert!(open.affected(&json!([{"uri":file_uri(&mid),"type":2}])));
+        let other = root.join("other.bfster");
+        std::fs::write(&other, "").unwrap();
+        assert!(!open.affected(&json!([{"uri":file_uri(&other),"type":2}])));
+        std::fs::write(&leaf, "fn n():i64{ret 2}").unwrap();
+        let msg = open.refresh(&uri);
+        assert_eq!(open.syntax.hits, 2);
+        assert!(open.document.program.is_none());
+        let err = analyze_doc(&open.document.src, &uri).err().unwrap();
+        assert_eq!(msg["params"]["diagnostics"][0]["message"], err.msg);
+        assert_eq!(msg["params"]["version"], 7);
+        std::fs::write(&leaf, "fn n():i32{ret 7}").unwrap();
+        std::fs::write(
+            &mid,
+            "use local::leaf\n// novo\nfn get():i32{ret leaf::n()}",
+        )
+        .unwrap();
+        assert_eq!(open.refresh(&uri)["params"]["diagnostics"], json!([]));
+        let p = json!({"position":{"line":1,"character":26},"textDocument":{"uri":uri}});
+        let loc = open.document.query("textDocument/definition", &p);
+        assert_eq!(loc[0]["uri"], file_uri(&mid));
+        assert_eq!(loc[0]["range"]["start"], json!({"line":2,"character":3}));
+        std::fs::remove_file(&leaf).unwrap();
+        assert!(open.affected(&json!([{"uri":file_uri(&leaf),"type":3}])));
+        open.refresh(&uri);
+        assert!(open.document.program.is_none());
     }
 }

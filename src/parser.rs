@@ -2,11 +2,13 @@
 mod binding;
 #[cfg(feature = "body-parser")]
 mod body;
+mod cache;
 mod headers;
 use crate::{Result, lexer::Token};
+pub(crate) use cache::Cache;
 use headers::{Header, Mode};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Function {
     pub name: Token,
     pub params: Vec<(Token, Token)>,
@@ -14,13 +16,13 @@ pub struct Function {
     pub body: Block,
 }
 pub type Block = Vec<Stmt>;
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Arm {
     pub name: Token,
     pub binding: Option<Token>,
     pub body: Block,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Stmt {
     Let(Token, Token, Option<Token>, Expr),
     Try(Token, Token, Expr),
@@ -81,6 +83,16 @@ pub struct Declaration {
     pub enumeration: bool,
 }
 pub fn parse(tokens: Vec<Token>) -> Result<Unit> {
+    parse_with_cache(tokens, None, std::path::Path::new(""))
+}
+pub(crate) fn parse_with_cache(
+    tokens: Vec<Token>,
+    mut cache: Option<&mut Cache>,
+    path: &std::path::Path,
+) -> Result<Unit> {
+    if let Some(cache) = cache.as_deref_mut() {
+        cache.module(path);
+    }
     let tokens = crate::generic::specialize(tokens)?;
     let mut types = vec![];
     let mut imports = vec![];
@@ -144,22 +156,9 @@ pub fn parse(tokens: Vec<Token>) -> Result<Unit> {
         });
     }
     while !p.at("") {
-        p.need("fn")?;
-        let Header {
-            name,
-            members,
-            result,
-        } = p.header(Mode::Function)?;
-        let params = members
-            .into_iter()
-            .map(|(id, t)| (id, t.expect("parâmetro tipado pelo núcleo")))
-            .collect();
-        let body = p.block()?;
-        fns.push(Function {
-            name,
-            params,
-            result,
-            body,
+        fns.push(match cache.as_deref_mut() {
+            Some(cache) => cache.function(&mut p, path)?,
+            None => p.function()?,
         });
     }
     Ok(Unit {
@@ -169,6 +168,25 @@ pub fn parse(tokens: Vec<Token>) -> Result<Unit> {
     })
 }
 impl Parser {
+    fn function(&mut self) -> Result<Function> {
+        self.need("fn")?;
+        let Header {
+            name,
+            members,
+            result,
+        } = self.header(Mode::Function)?;
+        let params = members
+            .into_iter()
+            .map(|(id, t)| (id, t.expect("parâmetro tipado pelo núcleo")))
+            .collect();
+        let body = self.block()?;
+        Ok(Function {
+            name,
+            params,
+            result,
+            body,
+        })
+    }
     fn cur(&self) -> &Token {
         &self.tokens[self.i]
     }
