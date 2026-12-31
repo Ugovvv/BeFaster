@@ -173,11 +173,42 @@ static inline __attribute__((always_inline)) void bf_f64_tiles(
     }
 }
 #if !defined(BF_PORTABLE) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+// One to seven columns, including the tail after full panels. Masked
+// lanes never read beyond the last row. Each lane keeps its own q order.
+__attribute__((target("avx2"))) static void bf_tail_f64(
+    double *d,const double *a,const double *b,int m,int k,int n,int j) {
+    for(;j<n;j+=4) {
+        const int width=n-j;
+        __m256i mask=_mm256_set_epi64x(-(width>=4),-(width>=3),-(width>=2),-1);
+        int r=0;
+        for(;m-r>=4;r+=4) {
+            __m256d sums[4];
+            for(int u=0;u<4;u++) sums[u]=_mm256_setzero_pd();
+            for(int q=0;q<k;q++) {
+                __m256d y=_mm256_maskload_pd(b+q*n+j,mask);
+                for(int u=0;u<4;u++) {
+                    __m256d v=_mm256_broadcast_sd(a+(r+u)*k+q);
+                    sums[u]=_mm256_add_pd(sums[u],_mm256_mul_pd(v,y));
+                }
+            }
+            for(int u=0;u<4;u++) _mm256_maskstore_pd(d+(r+u)*n+j,mask,sums[u]);
+        }
+        for(;r<m;r++){
+            __m256d sum=_mm256_setzero_pd();
+            for(int q=0;q<k;q++) {
+                __m256d y=_mm256_maskload_pd(b+q*n+j,mask);
+                __m256d v=_mm256_broadcast_sd(a+r*k+q);
+                sum=_mm256_add_pd(sum,_mm256_mul_pd(v,y));
+            }
+            _mm256_maskstore_pd(d+r*n+j,mask,sum);
+        }
+    }
+}
 __attribute__((target("avx2"))) static void bf_avx_f64(
     double *d,const double *a,const double *b,int m,int k,int n) {
     // Eight independent accumulators keep four rows in registers.
     // Retain reduction order and separate multiply/add even at tile seams.
-    if (m<4 || n<8 || k<8) {bf_f64_tiles(d,a,b,m,k,n);return;}
+    if (m<4 || k<8) {bf_f64_tiles(d,a,b,m,k,n);return;}
     int j=0;
     for(;n-j>=8;j+=8) {
         for(int p=0;p<k;){
@@ -217,9 +248,7 @@ __attribute__((target("avx2"))) static void bf_avx_f64(
             p=last;
         }
     }
-    for(int r=0;r<m;r++)
-        for(int q=0;q<k;q++)
-            for(int t=j;t<n;t++) d[r*n+t]+=a[r*k+q]*b[q*n+t];
+    if (j<n) bf_tail_f64(d,a,b,m,k,n,j);
 }
 #endif
 static void bf_matmul_f64(Array out,Array left,Array right,int m,int k,int n,int line) {

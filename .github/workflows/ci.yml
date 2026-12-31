@@ -34,6 +34,7 @@ jobs:
       - run: HOST_CC=clang bash scripts/bootstrap-clean.sh
       - run: CC=clang bash scripts/selfhost.sh --from-c
       - run: python3 tests/matrix13.py
+      - run: target/release/bfster validate tests/kernels.bfster --range 0 0 --steps 50000000 --native
       - run: cargo test --features reference-core --locked
       - run: target/release/bfster test compiler --release
       - run: cargo test --release --locked
@@ -64,6 +65,7 @@ jobs:
       - run: target/release/bfster run tests/recovery14.bfster --release --no-gc
       - run: target/release/bfster run tests/trim14.bfster --release
       - run: python3 tests/matrix13.py
+      - run: target/release/bfster validate tests/kernels.bfster --range 0 0 --steps 50000000 --native
   windows:
     runs-on: windows-latest
     steps:
