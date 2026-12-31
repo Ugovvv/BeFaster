@@ -27,6 +27,7 @@ jobs:
       - run: python3 tests/robustness.py target/release/bfster
       - run: bash tests/depth.sh
       - run: timeout 30s python3 tests/lsp_watch.py
+      - run: timeout 45s python3 benchmarks/beta3/edits.py target/release/bfster > "$RUNNER_TEMP/edits.json"
       - run: python3 scripts/bootstrap.py target/release/bfster --check
       - run: bash scripts/selfhost.sh
       - run: HOST_CC=clang bash scripts/bootstrap-clean.sh
