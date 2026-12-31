@@ -112,3 +112,20 @@ fn compiler_kernel_works_without_cc_and_reproduces_grammar() {
         }
     }
 }
+
+#[test]
+fn utf8_edges_and_concat_agree_across_all_engines() {
+    let r = report(
+        r#"fn main(){
+        val x=@::concat("á","🌱")
+        @::out(@::starts_with(x,"á"),@::ends_with(x,"🌱"),@::starts_with("",""),@::ends_with("","long"))
+        val y=@::substring(x,@::arg(0,0),6)
+        val z=@::substring(x,6,6)
+        @::out(y,z)
+    }"#,
+        &["--native", "--x64"],
+        None,
+        0,
+    );
+    assert_eq!(r["traps"], 2);
+}

@@ -11,6 +11,7 @@ pub(super) fn signature(name: &str) -> Option<(&'static [Ty], Ty)> {
         "reduce_count" => (&[I32, Bool], I32),
         "reduce_all" | "reduce_any" => (&[Bool, Bool], Bool),
         "reduce_sum" => (&[I64, I32], I64),
+        "text_substring" => (&[Text, I32, I32], Text),
         "text_concat" => (&[Text, Text], Text),
         "text_words" => (&[Text], I32),
         "text_byte" => (&[Text, I32], I32),
@@ -176,6 +177,13 @@ impl Model {
             "reduce_sum" => result = Value::Int(num(0)? + num(1)?),
             "reduce_all" => result = Value::Bool(arg(0).boolean()? && arg(1).boolean()?),
             "reduce_any" => result = Value::Bool(arg(0).boolean()? || arg(1).boolean()?),
+            "text_substring" => {
+                let part = arg(0)
+                    .text()?
+                    .get(num(1)? as usize..num(2)? as usize)
+                    .ok_or(Trap(line, "fatia UTF-8 inválida"))?;
+                result = Value::Text(part.into());
+            }
             "text_concat" => {
                 let (a, b) = (arg(0).text()?, arg(1).text()?);
                 if a.len() + b.len() > 16 * 1024 * 1024 {

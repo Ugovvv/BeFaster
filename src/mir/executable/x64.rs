@@ -293,6 +293,38 @@ impl Asm {
                     ));
                     d
                 }
+                Op::Service(d, name, args)
+                    if matches!(name.as_str(), "text_starts" | "text_ends") =>
+                {
+                    self.line(format!("mov rsi,{}\nmov rdi,{}\nmov rcx,[rdi-8]\nmov rdx,[rsi-8]\nxor eax,eax\nsub rdx,rcx\njb 2f",slot(args[0]),slot(args[1])));
+                    if name == "text_ends" {
+                        self.line("add rsi,rdx");
+                    }
+                    // test sets ZF on an empty needle even when cmpsb does no work.
+                    self.line("test rcx,rcx\nrepe cmpsb\nsete al\n2:");
+                    d
+                }
+                Op::Service(d, name, args) if name == "text_substring" => {
+                    let fail = self.fault(line, "fatia UTF-8 inválida");
+                    let oom = self.fault(line, "memória insuficiente");
+                    self.line(format!("mov rbx,{}\nmov rcx,{}\nmov rdx,{}\ncmp rcx,rdx\nja {fail}\ncmp rdx,[rbx-8]\nja {fail}",slot(args[0]),slot(args[1]),slot(args[2])));
+                    for index in ["rcx", "rdx"] {
+                        self.line(format!(
+                            "mov al,[rbx+{index}]\nand al,192\ncmp al,128\nje {fail}"
+                        ));
+                    }
+                    self.line(format!("add rbx,rcx\nsub rdx,rcx\nlea rsi,[rdx+9]\ncall .Lmap\njs {oom}\nlea rcx,[rsi-9]\nmov [rax],rcx\nadd rax,8\nmov rdi,rax\nmov rsi,rbx\nrep movsb"));
+                    d
+                }
+                Op::Service(d, name, args) if name == "text_concat" => {
+                    let long = self.fault(line, "texto longo demais");
+                    let oom = self.fault(line, "memória insuficiente");
+                    self.line(format!("mov rbx,{}\nmov rax,{}\nmov rsi,[rbx-8]\nadd rsi,[rax-8]\ncmp rsi,2147483647\nja {long}\nadd rsi,9\ncall .Lmap\njs {oom}\nsub rsi,9\nmov [rax],rsi\nadd rax,8\nmov rdi,rax",slot(args[0]),slot(args[1])));
+                    for &arg in args {
+                        self.line(format!("mov rsi,{}\nmov rcx,[rsi-8]\nrep movsb", slot(arg)));
+                    }
+                    d
+                }
                 // Immutable UTF-8 spans borrow the length-prefixed storage.
                 Op::Service(d, name, args) if name == "text_as_bytes" => {
                     self.line(format!("mov rax,{}", slot(args[0])));

@@ -213,7 +213,7 @@ impl Image {
             match op {
                 Op::Service(d, name, args) => {
                     let value = model.invoke(name, args, v, *line, &mut report)?;
-                    if name == "text_concat" {
+                    if matches!(name.as_str(), "text_concat" | "text_substring") {
                         let bytes = value.text()?.len() + 1;
                         sizes[*d].allocate(bytes, &mut report);
                     } else if name == "adopt" {
