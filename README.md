@@ -8,6 +8,17 @@ Veja o [relatório interativo de desempenho](benchmarks/REPORT.html) ou os [resu
 
 A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o compilador do sistema. Extraia o ZIP de seu sistema em `target/dist` e rode `./bfup install` ou `.\bfup.exe install`. O [guia da biblioteca](std/README.md) cobre 52 funções em dez módulos. Experimente [telemetria](examples/telemetry.bfster). As medições desta prévia estão no [estudo do GC](benchmarks/beta14_gc/README.md) e a migração gradual para BeFaster em [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Desenvolvimento da 0.1.4-beta3
+
+O [relatório da beta3](BETA14_3.md) descreve a migração dos blocos para BeFaster, o interpretador independente de MIR, a reutilização de funções no editor e a seleção experimental de testes. Os pacotes da beta2 continuam disponíveis com os comandos daquela versão. Para experimentar as mudanças locais, compile a árvore atual.
+
+```sh
+cargo build --locked --release --bin bfster --features body-parser
+target/release/bfster interpret examples/flow.bfster --stats
+target/release/bfster mir-exec examples/flow.bfster
+python3 tests/mir_controls.py
+```
+
 ## Prévia 0.1.4-beta2
 
 O [guia da beta2](BETA14_2.md) cobre a leitura com orçamento em bytes, a recuperação de erros em texto, a inicialização do pool e a liberação opcional da capacidade do grafo. A [medição de memória e pausas](benchmarks/beta14_gc/README.md) mostra o custo de cada política. A [pesquisa de Blood e Rattle](RESEARCH.md) separa resultados publicados e propostas para as próximas versões.
@@ -160,6 +171,10 @@ bfster test
 | `bfster build arquivo.bfster --incremental` | Reutiliza o binário padrão quando o C gerado, a configuração verificada e o binário permanecem idênticos. |
 | `bfster run arquivo.bfster --stats` | Escreve contadores de memória em JSON no stderr ao terminar normalmente. |
 | `bfster mir arquivo.bfster` | Mostra símbolos, blocos, caminhos, disponibilidade de proprietários e destruições condicionais. |
+| `bfster mir-exec arquivo.bfster` | Mostra o MIR executável do subconjunto experimental. |
+| `bfster interpret arquivo.bfster --stats` | Interpreta sem gerar C e mostra passos e contagens lógicas de String. |
+| `bfster test PASTA --audit-selection` | Executa a suíte completa e indica o que seria pulado. |
+| `bfster test PASTA --affected` | Em Linux, seleciona testes com alteração própria ou de dependência. Usa a suíte completa em caso de dúvida. |
 | `bfster bench arquivo.bfster` | Mede mediana, desvio absoluto mediano e percentil 95. |
 | `bfster run arquivo.bfster -- 10 20` | Compila em diretório temporário e propaga o código de saída do programa. |
 | `bfster test [pasta]` | Executa cada `.bfster` da pasta como programa independente. O padrão é `tests/`. |

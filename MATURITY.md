@@ -9,14 +9,14 @@ A [beta2](BETA14_2.md) cobre recuperação de E/S e texto, liberação seletiva 
 ### Como interpretar a evidência da beta2
 
 - **Memória.** No [teste com 131.072 filhos por lote](benchmarks/beta14_gc/README.md), a redução final liberou os 3.203.160 bytes de capacidade auxiliar retidos. O pico instrumentado permaneceu em 13.689.000 bytes. RSS, fragmentação e páginas efetivamente devolvidas ao sistema ficaram fora da medição.
-- **Plataformas.** Houve execução local em Linux x86-64, Windows GNU via Wine e ARM64 emulado. Essas execuções não validam Windows nativo nem hardware ARM64 físico. Na consulta de 30/12/2026, a [CI da beta2](https://github.com/Ugovvv/BeFaster/actions/runs/52836452264) ainda estava na fila. O resultado de uma versão anterior não valida este commit.
+- **Plataformas.** Houve execução local em Linux x86-64, Windows GNU via Wine e ARM64 emulado. Essas execuções não validam Windows nativo nem hardware ARM64 físico. A [CI da beta2](https://github.com/Ugovvv/BeFaster/actions/runs/52836452264) terminou com sucesso em Linux, macOS e Windows nos cenários de cada job. A validação do instalador em máquina limpa, a arquitetura dos dispositivos físicos e a CI das próximas revisões exigem evidência própria.
 - **Testes.** Foram 134 testes em cada configuração local na entrega da beta2. As três configurações exercitam a mesma suíte. ASan, UBSan e TSan podem detectar defeitos nos caminhos exercitados, sem provar ausência de erros ou corridas em todos os caminhos.
 - **Equivalência.** Dos 625 programas confrontados com a beta1, 476 foram aceitos e 149 rejeitados por ambas. Houve comparação de saída em 313 execuções. A concordância de aceitação não estabelece equivalência de ASTs, mensagens e posições dos diagnósticos.
 - **Comparações externas.** A [pesquisa de Blood e Rattle](RESEARCH.md) reanalisa dados publicados pelos projetos. Não houve disputa direta com a BeFaster sob o mesmo protocolo.
 
 ### Critérios da próxima prévia
 
-O [plano da beta3](BETA14_3.md) explicita a dependência entre equivalência do parser, MIR executável, validação diferencial, cache por função e seleção de testes. A referência da beta2 para edição de corpo é p95 de 159,794 ms. A meta proposta de menos de 100 ms permanece aberta.
+Na [preparação da beta3](BETA14_3.md) o parser experimental preservou o resultado de 2.243 entradas em duas configurações. O MIR executável e os dois perfis nativos concordaram em 454 programas históricos. Outros 149 foram rejeitados estaticamente e 22 ficaram fora do subconjunto. As 152 verificações Rust passaram em cada configuração local (padrão, `body-parser` e `body-parser,reference-core`) no código de `50a0408`. O cache por função está restrito à sintaxe no LSP. A seleção de testes é experimental. A [medição das edições](BETA14_3.md#repetição-com-a-candidata) ficou abaixo de 100 ms no p95 nas três sessões locais. A beta2 repetida também ficou abaixo do limite. Atribuir uma aceleração à candidata requer evidência adicional.
 
 ## Mudanças verificáveis da 0.1.4-beta1
 

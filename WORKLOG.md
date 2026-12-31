@@ -102,3 +102,9 @@ O [guia da prévia](BETA14.md) reúne a migração da gramática de declaraçõe
 ## 30/12/2026 — 0.1.4-beta2
 
 A [pesquisa](RESEARCH.md) orientou o protocolo de medição e o tratamento das fronteiras entre componentes. O primeiro protótipo devolvia capacidade em toda coleta. O [estudo com rajadas](benchmarks/beta14_gc/README.md) motivou separar collect_trim de collect. A [prévia](BETA14_2.md) também trata falhas parciais do pool e de escrita.
+
+## 30/12/2026 — preparação da 0.1.4-beta3
+
+O [relatório de validação](BETA14_3.md) registra a migração do controle dos blocos e declarações locais para BeFaster. O parser experimental foi confrontado com a beta2 em 2.243 entradas. O MIR executável conserva a análise de ownership anterior. Um teste de limite revelou que o primeiro tradutor criava uma saída inalcançável em laços incondicionais. Após a correção, 454 programas do histórico concordaram com os perfis nativos.
+
+A árvore de cada função agora pode ser reaproveitada no LSP. A verificação semântica continua completa. A auditoria de seleção reproduziu falhas diretas e transitivas. No teste das 600 funções a candidata atingiu a meta de edição nas três sessões e a própria beta2 repetida teve p95 semelhante. A separação de objetos nativos por função permanece pendente. Os pacotes distribuídos continuam na beta2.

@@ -8,11 +8,17 @@ A [política de retenção](compiler/policy.bfster) é compilada pelo seed. O co
 
 ## Fronteira do frontend
 
-O [adaptador de cabeçalhos](src/parser/headers.rs) envia ao núcleo uma sequência de classes de tokens encerrada com zero. A função `declaration` devolve a posição seguinte, o índice do resultado opcional e triplas de nome, início e fim de tipo. Os índices conservam a posição no arquivo original. O host ainda materializa a AST e analisa os corpos.
+O [adaptador de cabeçalhos](src/parser/headers.rs) envia ao núcleo uma sequência de classes de tokens encerrada com zero. A função `declaration` devolve a posição seguinte, o índice do resultado opcional e triplas de nome, início e fim de tipo. Os índices conservam a posição no arquivo original. O host materializa a AST e analisa os corpos no modo padrão.
+
+Com `body-parser`, o [adaptador de blocos](src/parser/body.rs) passa até três classes de token e um vetor de três inteiros a `body_step`. O estado contém a fase, a posição ordinal do último if e o número de tokens consumidos. Cada chamada pede um fragmento ao host, encerra o bloco ou devolve um código de erro. Os estados de continuação distinguem o fim da instrução, uma escrita após expressão, o segundo extremo de um intervalo e o ramo após if. A rotina [binding](src/parser/binding.rs) traduz o plano de declaração produzido no núcleo. A expansão de Push, braços de match e expressões primárias ainda dependem do parser Rust.
+
+O [cache da sessão LSP](src/parser/cache.rs) compara intervalos completos de tokens após a especialização. Uma função com texto idêntico mas deslocada no arquivo requer novos spans. A cópia da árvore fica separada das mudanças de nomes e IDs do resolvedor. O servidor revalida todos os tipos e empréstimos do consumidor quando recebe uma alteração de dependência observada.
 
 O [adaptador de tipos](src/check/order.rs) associa nomes a índices. A fila de `type_order` consome cada dependência por valor uma vez. Cada nó tem quatro inteiros que representam largura expandida, filhos pendentes, primeira aresta para um pai e profundidade. Cada ocorrência de um campo contribui para a largura. Os limites são 64 níveis e 65.536 campos expandidos.
 
-O MIR representa uma região inteira ou desconhecida por zero, fatias por -1 seguido dos limites semiabertos e campos pela quantidade de índices seguida pelo caminho. O verificador de argumentos e o de fluxo usam `overlap`. O caminho de bloco único usa listas de empréstimos ativos por dono. O caminho geral e o comando mir preservam a análise de ponto fixo. O [oráculo de intervalos](tests/regions.rs) confere a mesma regra para argumentos, variáveis locais e controle de fluxo.
+O MIR de ownership representa uma região inteira ou desconhecida por zero, fatias por -1 seguido dos limites semiabertos e campos pela quantidade de índices seguida pelo caminho. O verificador de argumentos e o de fluxo usam `overlap`. O caminho de bloco único usa listas de empréstimos ativos por dono. O caminho geral e o comando mir preservam a análise de ponto fixo. O [oráculo de intervalos](tests/regions.rs) confere a mesma regra para argumentos, variáveis locais e controle de fluxo.
+
+A [projeção executável](src/mir/executable.rs) é separada desse grafo. Identificadores de função apontam para tabelas de registradores tipados e sequências de instruções com alvos explícitos. A verificação propaga definições até um ponto fixo. O interpretador usa uma pilha de quadros iterativa. O compilador C continua recebendo a HIR. A [validação diferencial](BETA14_3.md) compara os dois caminhos antes que um passe novo seja adotado. A seleção de testes limita o reaproveitamento aos programas aceitos por essa projeção e com grafo de fontes completo.
 
 ## Componentes
 

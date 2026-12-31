@@ -2,7 +2,7 @@
 
 ## Série 0.1.4
 
-A versão de trabalho é a [0.1.4-beta2](BETA14_2.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
+A prévia distribuída é a [0.1.4-beta2](BETA14_2.md). A [beta3 está em desenvolvimento](BETA14_3.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
 
 | Versão | Prioridade | Evidência exigida |
 |---|---|---|

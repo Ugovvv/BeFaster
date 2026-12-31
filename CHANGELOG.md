@@ -1,5 +1,11 @@
 # Histórico
 
+## Em desenvolvimento para a 0.1.4-beta3
+
+- Parser opcional de blocos e prefixos de declarações locais em BeFaster, com [comparação contra a beta2](tests/parser_diff.py).
+- `mir-exec` e `interpret` com verificação de fluxo e execução diferencial de operações escalares e String local.
+- Cache por função no LSP, atualização de dependências observadas e opções `test --audit-selection` e `test --affected`. [Alcance e limites](BETA14_3.md).
+
 ## 0.1.4-beta2 — 2026-12-30
 
 - [E/S e texto](BETA14_2.md) com try_read_limit, try_concat, try_substring e novos erros 17 e 18. Nova tentativa de pool após falha de criação parcial.
