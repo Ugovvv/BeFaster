@@ -22,6 +22,7 @@ jobs:
       - run: python3 tests/parser_diff.py
       - run: python3 tests/mir_controls.py --corpus
       - run: python3 tests/typed_cases.py target/release/bfster
+      - run: python3 tests/robustness.py target/release/bfster
       - run: timeout 30s python3 tests/lsp_watch.py
       - run: python3 scripts/bootstrap.py target/release/bfster --check
       - run: bash scripts/selfhost.sh
