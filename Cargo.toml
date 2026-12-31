@@ -7,6 +7,7 @@ license = "MIT"
 description = "Compilador nativo e ferramentas de desenvolvimento da BeFaster"
 
 [features]
+default = ["body-parser"]
 reference-core = []
 body-parser = []
 

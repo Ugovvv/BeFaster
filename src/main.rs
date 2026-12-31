@@ -21,6 +21,7 @@ const HELP: &str = "bfster — BeFaster
   bfster mir | mir-exec | expand [ARQUIVO.bfster]
   bfster std [MÓDULO]
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
+  --cache em Linux reutiliza análise por função em check, build, run, interpret, validate, mir e deps
   bfster check [ARQUIVO.bfster] [--cache] [--no-files] [--json] [--timings]
   bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units [--batch N] [--jobs N] | --x64 | --emit-asm] [--timings]
   bfster smt [ARQUIVO.bfster] [--function NOME] [--range MIN MAX] [--returns MIN MAX]
@@ -388,7 +389,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             || (!options.assembly && !cfg!(all(target_arch = "x86_64", target_os = "linux"))))
     {
         return Err(
-            "use --x64 em Linux x86-64 sem cache, --emit-c ou --stats, ou --emit-asm sem -o".into(),
+            "use --x64 em Linux x86-64 sem --incremental, --units, --emit-c ou --stats, ou --emit-asm sem -o".into(),
         );
     }
     if !options.units && (options.batch.is_some() || options.jobs.is_some()) {

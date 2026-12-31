@@ -16,12 +16,12 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: CC=gcc cargo test --locked
       - run: CC=clang cargo test --locked
-      - run: cargo test --locked --test parser_contract --features body-parser
-      - run: cargo test --locked --test parser_contract --features body-parser,reference-core
+      - run: cargo test --locked --no-default-features --test parser_contract --test round_front
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo build --release --locked
       - run: python3 tests/parser_diff.py
       - run: python3 tests/mir_controls.py --corpus
-      - run: python3 tests/typed_cases.py target/release/bfster
+      - run: python3 tests/typed_cases.py target/release/bfster --pairs 128
       - run: python3 tests/robustness.py target/release/bfster
       - run: bash tests/depth.sh
       - run: timeout 30s python3 tests/lsp_watch.py
