@@ -92,8 +92,10 @@ impl Asm {
         {
             return Err(format!("tipo ou quadro fora do backend x64 em f{id}"));
         }
+        let row = f.guard.unwrap_or(f.code[0].line);
+        let stack = self.fault(row, "limite de pilha x64");
         self.line(format!(
-            "f{id}:\npush rbp\nmov rbp,rsp\nsub rsp,{}",
+            "f{id}:\npush rbp\nmov rbp,rsp\nlea rax,[rsp-{}]\ncmp rax,r13\njb {stack}\nmov rsp,rax",
             8 * f.types.len()
         ));
         if let Some(line) = f.guard {

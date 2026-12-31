@@ -116,3 +116,24 @@ fn elf_no_loader_and_no_silent_fallback() {
     assert_eq!(build().status.code(), Some(2));
     assert_eq!(fs::read(&app).unwrap(), before);
 }
+#[test]
+fn large_recursive_frames_stop_before_a_signal() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut src = "fn f(n:i32):i32{".to_string();
+    for i in 0..640 {
+        src.push_str(&format!("val local{i}=n;"));
+    }
+    src.push_str("if n==0{ret 1} ret f(n-1)} fn main(){@::out(f(500))}");
+    fs::write(tmp.path().join("p.bfster"), src).unwrap();
+    let r = Command::new(env!("CARGO_BIN_EXE_bfster"))
+        .current_dir(tmp.path())
+        .args(["run", "p.bfster", "--x64"])
+        .output()
+        .unwrap();
+    assert_eq!(r.status.code(), Some(101), "{r:?}");
+    assert!(
+        String::from_utf8(r.stderr)
+            .unwrap()
+            .contains("limite de pilha x64")
+    );
+}

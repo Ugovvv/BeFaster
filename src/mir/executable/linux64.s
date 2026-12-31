@@ -6,6 +6,7 @@
 .global _start
 _start:
     mov r15, rsp
+    lea r13, [rsp-4194304]  # private frame budget, including arguments
     xor r14d, r14d
     call bf_main
     mov edi, eax
