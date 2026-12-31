@@ -11,6 +11,17 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 CASES = [
     # name, source, status, stdout, drops or expected diagnostic, optional argv
+    ("records", (ROOT/"tests/records.bfster").read_text(), 0, b"", 1),
+    ("owned-result", (ROOT/"tests/cases/relay.bfster").read_text(), 0, b"", 2),
+    ("views", (ROOT/"tests/views.bfster").read_text(), 0, b"", 4),
+    ("empty", "fn main(){val x:i32[]=[];val y=move x;@::out(@::count(y))}", 0, b"0\n", 0),
+    ("wide", "fn main(){mut x:i64[]=[3000000000;2];x[1]+=2;@::out(x[1])}", 0, b"3000000002\n", 1),
+    ("nested-owner", 'struct Child {x:String} struct Parent{a:Child,b:String} fn main(){val a=String("a");val b=String("b");val u:Child=Child(move a);val v:Parent=Parent(move u,move b);val w=move v;@::out(w.a.x,w.b)}', 0, b"a b\n", 2),
+    ("bounds-before-rhs", "fn f():i32{@::out(9);ret 0} fn main(){mut a=[2];a[-1]=f()}",101,b"","índice fora dos limites"),
+    ("slice", "fn main(){val a=[2];val v=&a[1..0];@::out(@::count(v))}",101,b"","fatia fora dos limites"),
+    ("negative-size", "fn main(){val a=[2;-1]}",101,b"","tamanho de array inválido"),
+    ("negative-reserve", "fn main(){mut a:Vec<i32> = [];@::reserve(&mut a,-1)}",101,b"","capacidade negativa"),
+    ("vec", "fn main(){mut a:Vec<i32> = [];@::reserve(&mut a,8);@::resize(&mut a,2,7);@::insert(&mut a,1,9);@::reverse(&mut a);val x=@::remove(&mut a,1);@::truncate(&mut a,1);val y=@::pop(&mut a);@::clear(&mut a);@::out(x,y,@::capacity(a))}",0,b"9 7 8\n",1),
     ("recovery", (ROOT / "tests/cases/recovery.bfster").read_text(encoding="utf-8"),
      0, b"42\n-2147483647\nerror 2\nerror 1\nerror 1\n5\n6 2\n", 0),
     ("precedence", "fn main(){@::out(8-3-2*2)}", 0, b"1\n", 0),
@@ -106,11 +117,15 @@ def corpus(bf, root):
     # into a silently skipped case. Keep exclusions tied to named examples.
     outside = {p.read_text(encoding="utf-8") for p in (ROOT / "examples").glob("*.bfster")
                if p.stem in {
-                   "binary_digits", "borrow_paths", "gc_pressure", "handoff", "histogram",
-                   "leaderboard", "library", "merge_sort", "moving_average", "network",
+                   "borrow_paths", "gc_pressure", "handoff", "histogram",
+                   "library", "moving_average", "network",
                    "normalize", "numbers", "parallel_filter", "parallel_primes", "reserve",
-                   "shared_dag", "sieve", "sort", "telemetry", "tree", "undo", "weak_cache",
+                   "shared_dag", "sort", "telemetry", "tree", "weak_cache",
                }}
+    # These previously unsupported examples have large default CLI workloads.
+    # Use a fixed explicit input under the ordinary one-million-step budget.
+    bounded = {(ROOT / "examples" / f"{name}.bfster").read_text()
+               for name in ("merge_sort", "sieve", "reserve")}
     for index, source in enumerate(inputs):
         expected = None
         loop = re.search(r"val n = (\d+).*mut sum = 0.*if k % (\d+) < (\d+)", source, re.S)
@@ -119,7 +134,7 @@ def corpus(bf, root):
             value = sum(k if k % x < y else -k for k in range(n))
             expected = (0, f"{value}\n".encode(), 0)
         try:
-            outcome = compare(bf, root, source, expected)
+            outcome = compare(bf, root, source, expected, ["511"] if source in bounded else [])
             if outcome == "limit" or (outcome == "unsupported" and source not in outside):
                 raise RuntimeError(f"unexpected {outcome} in historical case {index}")
             if outcome == "executed":

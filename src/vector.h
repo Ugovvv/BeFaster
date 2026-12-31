@@ -30,14 +30,14 @@ static void insert_##S(Array *a, int32_t i, T x, int line) { \
     if (i < 0 || i > a->len) fail(line, "índice fora dos limites"); \
     grow(a, add_i32(a->len, 1, line), sizeof(T), line); \
     T *p = a->data; \
-    memmove(p+i+1, p+i, (size_t)(a->len-i)*sizeof(T)); \
+    if (i<a->len) memmove(p+i+1, p+i, (size_t)(a->len-i)*sizeof(T)); \
     p[i] = x; ++a->len; \
 } \
 static T remove_##S(Array *a, int32_t i, int line) { \
     T *p = a->data; \
     T x = p[checked_index(i, a->len, line)]; \
     --a->len; \
-    memmove(p+i, p+i+1, (size_t)(a->len-i)*sizeof(T)); \
+    if (i<a->len) memmove(p+i, p+i+1, (size_t)(a->len-i)*sizeof(T)); \
     return x; \
 } \
 static void resize_##S(Array *a, int32_t n, T x, int line) { \

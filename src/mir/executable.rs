@@ -1,7 +1,8 @@
 //! Pre-optimization executable MIR. The evaluator sees no HIR expressions.
 //! Local and temporary registers share a typed namespace within each function.
-use crate::hir::{Block, Expr, Id, Kind, Literal, Program, Stmt, Type};
+use crate::hir::{Block, Elem, Expr, Id, Kind, Literal, Program, Stmt, Type};
 use std::{collections::BTreeMap, rc::Rc};
+mod buffers;
 mod machine;
 mod smt;
 mod verify;
@@ -17,13 +18,17 @@ enum Ty {
     I64,
     Bool,
     Text,
+    Buffer(Elem),
     Record(usize),
     Unit,
 }
 fn ty(t: Type) -> Result<Ty, String> {
     Ok(match t {
         Type::I32 | Type::Tag(_) => Ty::I32,
-        Type::Record(i, false) => Ty::Record(i),
+        Type::Record(i, _) => Ty::Record(i),
+        Type::Vector(elem) | Type::Array(elem) | Type::View(elem, _) if elem != Elem::F64 => {
+            Ty::Buffer(elem)
+        }
         Type::I64 => Ty::I64,
         Type::Bool => Ty::Bool,
         Type::Str | Type::Borrow | Type::Owned => Ty::Text,
@@ -37,6 +42,7 @@ enum Value {
     Int(i64),
     Bool(bool),
     Text(Rc<str>),
+    Buffer(buffers::Buffer),
     Record(Rc<[Value]>),
     Variant(usize, Rc<Value>),
     Unit,
@@ -46,6 +52,13 @@ enum Value {
 enum Op {
     Const(Reg, Value),
     Copy(Reg, Reg),
+    Array(Reg, Vec<Reg>, Option<Reg>),
+    Slice(Reg, Reg, Reg, Reg),
+    Count(Reg, Reg, bool),
+    Index(Reg, Reg, Reg),
+    Write(Reg, Reg, Reg),
+    Vector(Reg, String, Vec<Reg>, Option<Reg>),
+    Take(Reg, Reg, usize),
     Pack(Reg, Vec<Reg>),
     Variant(Reg, usize, Option<Reg>),
     Field(Reg, Reg, Vec<usize>),
@@ -219,6 +232,14 @@ impl Builder<'_> {
             Kind::Literal(Literal::Int(n)) => Op::Const(r, Value::Int(*n)),
             Kind::Literal(Literal::Bool(v)) => Op::Const(r, Value::Bool(*v)),
             Kind::Literal(Literal::Text(s)) => Op::Const(r, Value::Text(s.as_str().into())),
+            Kind::Transfer(id) => Op::Move(r, self.lookup(*id)?),
+            Kind::TakeString(id, i) => Op::Take(r, self.lookup(*id)?, *i),
+            Kind::Len(base) => Op::Count(r, self.expr(base)?, false),
+            Kind::Capacity(base) => Op::Count(r, self.expr(base)?, true),
+            Kind::Slice(id, lo, hi) => {
+                Op::Slice(r, self.lookup(*id)?, self.expr(lo)?, self.expr(hi)?)
+            }
+            Kind::Index(id, index) => Op::Index(r, self.lookup(*id)?, self.expr(index)?),
             Kind::Record(items) => Op::Pack(r, self.args(items)?),
             Kind::Field(id, path) => Op::Field(r, self.lookup(*id)?, path.clone()),
             Kind::Variant(i, payload) => {
@@ -285,6 +306,48 @@ impl Builder<'_> {
         let depth = self.owners.len();
         for s in body {
             match s {
+                Stmt::Array(id, elem, items, count) => {
+                    let args = self.args(items)?;
+                    let n = count.as_ref().map(|v| self.expr(v)).transpose()?;
+                    let dst = self.local(*id, ty(Type::Array(*elem))?);
+                    self.owners.push(dst);
+                    self.emit(*id, Op::Array(dst, args, n));
+                }
+                Stmt::VectorOp {
+                    owner,
+                    elem,
+                    op,
+                    args,
+                    pos,
+                    result,
+                } => {
+                    let base = self.lookup(*owner)?;
+                    let args = self.args(args)?;
+                    let dst = result
+                        .map(|id| ty(elem.ty()).map(|t| self.local(id, t)))
+                        .transpose()?;
+                    self.emit(*pos, Op::Vector(base, op.clone(), args, dst));
+                }
+                Stmt::Write(dest, op, rhs) if matches!(dest.kind, Kind::Index(..)) => {
+                    let Kind::Index(id, index) = &dest.kind else {
+                        unreachable!()
+                    };
+                    let base = self.lookup(*id)?;
+                    let i = self.expr(index)?;
+                    // Snapshot and check the place before any RHS effects, including plain assignment.
+                    let old = self.reg(ty(dest.ty)?);
+                    self.emit(dest.pos, Op::Index(old, base, i));
+                    let mut value = self.expr(rhs)?;
+                    if op.text != "=" {
+                        let combined = self.reg(ty(dest.ty)?);
+                        self.emit(
+                            op.pos,
+                            Op::Binary(combined, op.text[..1].into(), old, value),
+                        );
+                        value = combined;
+                    }
+                    self.emit(dest.pos, Op::Write(base, i, value));
+                }
                 Stmt::Let(id, e) | Stmt::Store(id, e) => {
                     let src = self.expr(e)?;
                     let dst = if matches!(s, Stmt::Let(..)) {
@@ -292,7 +355,12 @@ impl Builder<'_> {
                     } else {
                         self.lookup(*id)?
                     };
-                    self.emit(e.pos, Op::Copy(dst, src));
+                    if matches!(e.ty, Type::Owned | Type::Record(_, true)) {
+                        self.owners.push(dst);
+                        self.emit(e.pos, Op::Move(dst, src));
+                    } else {
+                        self.emit(e.pos, Op::Copy(dst, src));
+                    }
                 }
                 Stmt::Allocate(id, e) => {
                     let src = self.expr(e)?;
@@ -300,9 +368,9 @@ impl Builder<'_> {
                     self.owners.push(dst);
                     self.emit(*id, Op::Acquire(dst, src));
                 }
-                Stmt::Move(id, src, pos, Type::Owned) => {
+                Stmt::Move(id, src, pos, kind) => {
                     let src = self.lookup(*src)?;
-                    let dst = self.local(*id, Ty::Text);
+                    let dst = self.local(*id, ty(*kind)?);
                     self.owners.push(dst);
                     self.emit(*pos, Op::Move(dst, src));
                 }
@@ -393,7 +461,7 @@ impl Builder<'_> {
                         l.continues.push(jump);
                     }
                 }
-                _ => return Err("instrução fora do subconjunto escalar e String".into()),
+                _ => return Err("instrução fora do subconjunto do MIR executável".into()),
             }
         }
         self.cleanup(depth);
@@ -413,6 +481,13 @@ impl Image {
             .flat_map(|f| &f.code)
             .all(|i| match i.op {
                 Op::Const(..)
+                | Op::Array(..)
+                | Op::Slice(..)
+                | Op::Count(..)
+                | Op::Index(..)
+                | Op::Write(..)
+                | Op::Vector(..)
+                | Op::Take(..)
                 | Op::Copy(..)
                 | Op::Pack(..)
                 | Op::Variant(..)

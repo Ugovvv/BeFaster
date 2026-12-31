@@ -25,7 +25,7 @@ const HELP: &str = "bfster — BeFaster
   bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units [--batch N] [--jobs N] | --x64 | --emit-asm] [--timings]
   bfster smt [ARQUIVO.bfster] [--function NOME] [--range MIN MAX] [--returns MIN MAX]
   bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM]
-  bfster interpret [ARQUIVO.bfster] [--stats] [-- ARG...]
+  bfster interpret [ARQUIVO.bfster] [--stats] [--steps N] [-- ARG...]
   bfster run [ARQUIVO.bfster] [--release] [--x64] [--stats] [-- ARG...]
   bfster bench [ARQUIVO.bfster] [--runs N] [--goal-ms MS] [--expect LINHA] [--json] [-- ARG...]
   bfster fmt [ARQUIVO.bfster] [--check]
@@ -57,6 +57,7 @@ struct Options {
     release: bool,
     emit: bool,
     stats: bool,
+    steps: Option<u64>,
     no_gc: bool,
     incremental: bool,
     selection: Option<selection::Mode>,
@@ -92,6 +93,13 @@ fn cli() -> Result<u8> {
     let mut output = None;
     while let Some(a) = args.next() {
         match a.as_str() {
+            "--steps" if cmd == "interpret" => {
+                let steps = args.next().ok_or("faltou limite")?.parse()?;
+                if !(1..=1_000_000_000).contains(&steps) {
+                    return Err("use de 1 a 1000000000 passos".into());
+                }
+                options.steps = Some(steps);
+            }
             "--runs" if cmd == "bench" => {
                 options.bench.runs = Some(args.next().ok_or("faltou quantidade")?.parse()?)
             }
@@ -532,7 +540,11 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             return Ok(0);
         }
         trace.enter("interpret");
-        return match image.run(&options.args, &mut std::io::stdout().lock(), 1_000_000) {
+        return match image.run(
+            &options.args,
+            &mut std::io::stdout().lock(),
+            options.steps.unwrap_or(1_000_000),
+        ) {
             Ok(report) => {
                 if options.stats {
                     eprintln!(

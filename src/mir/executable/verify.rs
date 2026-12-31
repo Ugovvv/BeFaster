@@ -19,6 +19,11 @@ impl Image {
         use Op::*;
         let mut heads = BTreeSet::from([0]);
         let t = |r: &Reg| f.types.get(*r).copied().ok_or("registrador ausente");
+        let element = |r: &Reg| match t(r)? {
+            Ty::Buffer(elem) => ty(elem.ty()),
+            _ => Err("buffer esperado".into()),
+        };
+        let owned = |t| matches!(t, Ty::Text | Ty::Buffer(_) | Ty::Record(_));
         let layout = |ty| match ty {
             Ty::Record(index) => self.layouts.get(index).ok_or("layout ausente"),
             _ => Err("registro esperado"),
@@ -35,6 +40,35 @@ impl Image {
                     | (Ty::Text, Value::Text(_)) => true,
                     _ => false,
                 },
+                Array(d, args, n) => {
+                    let item = element(d)?;
+                    args.iter().all(|r| t(r) == Ok(item))
+                        && n.is_none_or(|r| args.len() == 1 && t(&r) == Ok(Ty::I32))
+                }
+                Slice(d, b, l, h) => {
+                    element(d)? == element(b)? && t(l)? == Ty::I32 && t(h)? == Ty::I32
+                }
+                Count(d, b, _) => t(d)? == Ty::I32 && element(b).is_ok(),
+                Index(d, b, i) | Write(b, i, d) => t(d)? == element(b)? && t(i)? == Ty::I32,
+                Vector(b, op, args, result) => {
+                    let item = element(b)?;
+                    let want: &[Ty] = match op.as_str() {
+                        "insert" | "resize" => &[Ty::I32, item],
+                        "reserve" | "remove" | "truncate" => &[Ty::I32],
+                        "push" => &[item],
+                        "clear" | "reverse" | "pop" => &[],
+                        _ => return Err("operação de vetor".into()),
+                    };
+                    args.len() == want.len()
+                        && args.iter().zip(want).all(|(r, &ty)| t(r) == Ok(ty))
+                        && result.is_none_or(|r| {
+                            matches!(op.as_str(), "remove" | "pop") && t(&r) == Ok(item)
+                        })
+                }
+                Take(d, b, i) => {
+                    let rec = layout(t(b)?)?;
+                    rec.tagged && rec.fields.get(*i) == Some(&Some(Ty::Text)) && t(d)? == Ty::Text
+                }
                 Copy(d, s) => t(d)? == t(s)?,
                 Pack(d, items) => {
                     let rec = layout(t(d)?)?;
@@ -70,8 +104,9 @@ impl Image {
                     t(s)? == Ty::Text && rec.tagged && rec.fields == [Some(Ty::I32); 3]
                 }
                 Length(d, s, _) => t(s)? == Ty::Text && t(d)? == Ty::I32,
-                Acquire(d, s) | Move(d, s) => t(d)? == Ty::Text && t(s)? == Ty::Text && s != d,
-                DropIfLive(r) => t(r)? == Ty::Text,
+                Move(d, s) => s != d && owned(t(d)?) && t(s)? == t(d)?,
+                Acquire(d, s) => t(d)? == Ty::Text && t(s)? == Ty::Text && s != d,
+                DropIfLive(r) => owned(t(r)?),
                 Not(d, s) => t(d)? == Ty::Bool && t(s)? == Ty::Bool,
                 Binary(d, op, a, b) => {
                     t(a)? == t(b)?
@@ -154,7 +189,34 @@ impl Image {
                         }
                         ready[*d] = true;
                     }
-                    Field(d, s, _)
+                    Array(d, args, n) => {
+                        args.iter().try_for_each(read)?;
+                        if let Some(r) = n {
+                            read(r)?;
+                        }
+                        ready[*d] = true;
+                    }
+                    Slice(d, b, l, h) => {
+                        read(b)?;
+                        read(l)?;
+                        read(h)?;
+                        ready[*d] = true;
+                    }
+                    Write(b, i, r) => {
+                        read(b)?;
+                        read(i)?;
+                        read(r)?;
+                    }
+                    Vector(b, _, args, r) => {
+                        read(b)?;
+                        args.iter().try_for_each(read)?;
+                        if let Some(r) = r {
+                            ready[*r] = true;
+                        }
+                    }
+                    Count(d, s, _)
+                    | Take(d, s, _)
+                    | Field(d, s, _)
                     | ParseInt(d, s)
                     | Length(d, s, _)
                     | Copy(d, s)
@@ -169,7 +231,7 @@ impl Image {
                         ready[*d] = true;
                     }
                     DropIfLive(r) => ready[*r] = false,
-                    Binary(d, _, a, b) | Arg(d, a, b) => {
+                    Index(d, a, b) | Binary(d, _, a, b) | Arg(d, a, b) => {
                         read(a)?;
                         read(b)?;
                         ready[*d] = true;

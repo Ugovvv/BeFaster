@@ -104,3 +104,23 @@ fn unsupported_code_is_rejected_before_side_effects() {
         Err(LowerError::Unsupported(_))
     ));
 }
+
+#[test]
+fn views_share_storage_and_verify_before_execution() {
+    let mut image = compile("fn main(){mut a=[1,2];val v=&mut a[1..2];v[0]+=8;@::out(a[1])}");
+    assert_eq!(output(&image), b"10\n");
+    for inst in main_code(&mut image) {
+        if let Op::Write(buf, i, _) = &mut inst.op {
+            *i = *buf;
+        }
+    }
+    assert!(image.verify().is_err());
+}
+#[test]
+fn allocation_budget_is_inconclusive() {
+    let image = compile("fn main(){val a=[1;2147483647];@::out(a[0])}");
+    assert!(matches!(
+        image.run(&[], &mut vec![], 100),
+        Err(Failure::Limit(_))
+    ));
+}

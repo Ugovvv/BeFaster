@@ -1,0 +1,28 @@
+fn load(good: bool): Result<String,String>:
+    val value = String("payload")
+    if good:
+        ret Result<String,String>::Ok(move value)
+    ret Result<String,String>::Err(move value)
+
+fn relay(good: bool): Result<i32,String>:
+    val record = load(good)
+    val text = try record
+    ret Result<i32,String>::Ok(@::bytes(text))
+
+fn forward(): Result<i32,String>:
+    val r = relay(false)
+    ret r
+
+fn main():
+    val success = relay(true)
+    match success:
+        Ok(n):
+            assert(n == 7)
+        _:
+            assert(false)
+    val failure = forward()
+    match failure:
+        Err(s):
+            assert(@::bytes(s) == 7)
+        _:
+            assert(false)

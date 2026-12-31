@@ -1,4 +1,4 @@
-//! Iterative dispatch, checked arithmetic and logical String lifetimes.
+//! Iterative dispatch, checked arithmetic and logical owner lifetimes.
 //! No native runtime, constant folder or C generator is called here.
 use super::*;
 use std::io::Write;
@@ -76,7 +76,7 @@ impl Value {
         Ok(current.clone())
     }
 
-    fn int(&self) -> Result<i64, Failure> {
+    pub(super) fn int(&self) -> Result<i64, Failure> {
         match self {
             Self::Int(n) => Ok(*n),
             _ => Err(Invalid("inteiro esperado")),
@@ -122,11 +122,31 @@ fn binary(op: &str, a: &Value, b: &Value, t: Ty, line: usize) -> Result<Value, F
     Ok(Value::Bool(v))
 }
 
+#[derive(Default, Clone, Copy)]
+struct Owned {
+    bytes: usize,
+    allocations: usize,
+}
+impl Owned {
+    fn allocate(&mut self, bytes: usize, report: &mut Report) {
+        if bytes > 0 {
+            self.bytes = bytes;
+            self.allocations = 1;
+            report.allocations += 1;
+            report.live_bytes += bytes;
+        }
+    }
+    fn release(&mut self, report: &mut Report) {
+        report.live_bytes -= self.bytes;
+        report.drops += self.allocations;
+        *self = Self::default();
+    }
+}
 struct Frame<'a> {
     f: &'a Function,
     pc: Pc,
     values: Vec<Value>,
-    sizes: Vec<usize>,
+    sizes: Vec<Owned>,
     dest: Reg,
 }
 impl<'a> Frame<'a> {
@@ -135,7 +155,7 @@ impl<'a> Frame<'a> {
             f,
             pc: 0,
             values: vec![Value::Unit; f.types.len()],
-            sizes: vec![0; f.types.len()],
+            sizes: vec![Owned::default(); f.types.len()],
             dest,
         }
     }
@@ -148,6 +168,7 @@ impl Image {
         out: &mut impl Write,
         budget: u64,
     ) -> Result<Report, Failure> {
+        let mut elements = 8_000_000;
         let mut report = Report::default();
         let mut frames = vec![Frame::new(&self.functions[&self.main], 0)];
         let mut slots = frames[0].values.len();
@@ -165,10 +186,57 @@ impl Image {
             let sizes = &mut frame.sizes;
             match op {
                 Op::Const(d, x) => v[*d] = x.clone(),
+                Op::Array(d, items, n) => {
+                    let buf = buffers::Buffer::new(
+                        frame.f.types[*d],
+                        v,
+                        items,
+                        *n,
+                        *line,
+                        &mut elements,
+                    )?;
+                    sizes[*d].allocate(buf.bytes(), &mut report);
+                    v[*d] = Value::Buffer(buf);
+                }
+                Op::Count(d, s, capacity) => {
+                    let b = v[*s].buffer()?;
+                    v[*d] = Value::Int(if *capacity { b.cap } else { b.len } as i64);
+                }
+                Op::Slice(d, s, lo, hi) => {
+                    v[*d] =
+                        Value::Buffer(v[*s].buffer()?.slice(v[*lo].int()?, v[*hi].int()?, *line)?)
+                }
+                Op::Index(d, s, i) => v[*d] = v[*s].buffer()?.get(v[*i].int()?, *line)?,
+                Op::Write(s, i, r) => v[*s].buffer()?.set(v[*i].int()?, &v[*r], *line)?,
+                Op::Vector(s, op, args, d) => {
+                    let mut buf = v[*s].buffer()?.clone();
+                    let result = buf.edit(op, args, v, *line, &mut elements)?;
+                    if buf.bytes() != sizes[*s].bytes {
+                        sizes[*s].release(&mut report);
+                        sizes[*s].allocate(buf.bytes(), &mut report);
+                    }
+                    v[*s] = Value::Buffer(buf);
+                    if let Some(r) = d {
+                        v[*r] = result;
+                    }
+                }
+                Op::Take(d, s, i) => {
+                    v[*d] = v[*s].project(&[*i])?;
+                    sizes[*d] = std::mem::take(&mut sizes[*s]);
+                    v[*s] = Value::Unit;
+                }
                 Op::Pack(d, args) => {
+                    for &r in args {
+                        let child = std::mem::take(&mut sizes[r]);
+                        sizes[*d].bytes += child.bytes;
+                        sizes[*d].allocations += child.allocations;
+                    }
                     v[*d] = Value::Record(args.iter().map(|&i| v[i].clone()).collect())
                 }
                 Op::Variant(d, tag, r) => {
+                    if let Some(i) = r {
+                        sizes[*d] = std::mem::take(&mut sizes[*i]);
+                    }
                     v[*d] = Value::Variant(*tag, Rc::new(r.map_or(Value::Unit, |i| v[i].clone())))
                 }
                 Op::Field(d, s, path) => v[*d] = v[*s].project(path)?,
@@ -235,8 +303,10 @@ impl Image {
                     frames.push(next);
                 }
                 Op::Ret(r) => {
-                    if sizes.iter().any(|n| *n != 0) {
-                        return Err(Invalid("String viva no retorno"));
+                    let owned =
+                        r.map_or_else(Owned::default, |src| std::mem::take(&mut sizes[src]));
+                    if sizes.iter().any(|n| n.bytes != 0) {
+                        return Err(Invalid("alocação viva no retorno"));
                     }
                     let result = r.map_or(Value::Unit, |r| v[r].clone());
                     let dest = frame.dest;
@@ -245,6 +315,7 @@ impl Image {
                     frames.pop();
                     if let Some(caller) = frames.last_mut() {
                         caller.values[dest] = result;
+                        caller.sizes[dest] = owned;
                     } else {
                         report.status = if result == Value::Unit {
                             0
@@ -279,27 +350,22 @@ impl Image {
                     let Value::Text(text) = &v[*s] else {
                         return Err(Invalid("texto esperado"));
                     };
-                    if sizes[*d] != 0 {
+                    if sizes[*d].bytes != 0 {
                         return Err(Invalid("sobrescrita de String viva"));
                     }
-                    sizes[*d] = text.len() + 1;
-                    report.allocations += 1;
-                    report.live_bytes += sizes[*d];
+                    sizes[*d].allocate(text.len() + 1, &mut report);
                     v[*d] = v[*s].clone();
                 }
                 Op::Move(d, s) => {
-                    if sizes[*s] == 0 || sizes[*d] != 0 {
+                    if v[*s] == Value::Unit || sizes[*d].bytes != 0 {
                         return Err(Invalid("move inválido"));
                     }
                     sizes[*d] = std::mem::take(&mut sizes[*s]);
                     v[*d] = std::mem::replace(&mut v[*s], Value::Unit);
                 }
                 Op::DropIfLive(r) => {
-                    if sizes[*r] != 0 {
-                        report.live_bytes -= std::mem::take(&mut sizes[*r]);
-                        report.drops += 1;
-                        v[*r] = Value::Unit;
-                    }
+                    sizes[*r].release(&mut report);
+                    v[*r] = Value::Unit;
                 }
                 Op::Unreachable => return Err(Invalid("fim sem retorno")),
             }
