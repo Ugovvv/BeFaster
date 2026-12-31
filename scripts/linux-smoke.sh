@@ -14,6 +14,11 @@ chmod +x bfup
 ./bfup install
 ./bfup verify
 [[ "$(./bfup run version)" == "bfster $version" ]]
+if [[ $(uname -m) == x86_64 ]]; then
+    CC=missing-cc ./bfup run validate compiler/core.bfster --range 0 0 --x64 | grep equivalent_on_range
+    ./bfup run validate examples/sieve.bfster --range 0 5 --native --x64 | grep equivalent_on_range
+    python3 scripts/seed_direct.py "$(./bfup path)"
+fi
 for src in tests/{patterns,recover,tasks,cancel,kernels,results13,regions,recovery14}.bfster; do
     ./bfup run run "$src" --release --no-gc --stats
 done

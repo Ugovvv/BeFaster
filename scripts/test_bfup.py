@@ -28,6 +28,11 @@ with tempfile.TemporaryDirectory() as tmp:
     binary = Path(call("path"))
     call("verify")
     call("run", "check", "tests/library12.bfster")
+    if "0.1.4-beta2 " in call("list") and current != "0.1.4-beta2":
+        call("install", "0.1.4-beta2")
+        assert call("run", "version") == "bfster 0.1.4-beta2"
+        call("rollback")
+        assert call("run", "version") == "bfster " + current
     if "0.1.4-beta1 " in call("list") and current != "0.1.4-beta1":
         call("install", "0.1.4-beta1")
         assert call("run", "version") == "bfster 0.1.4-beta1"

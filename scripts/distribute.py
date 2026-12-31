@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+import tomllib
 
 dist = Path("target/dist")
 platforms = {"linux-x86_64": (Path("target/release"), "", []),
@@ -17,7 +18,12 @@ catalog = {}
 previous = Path("releases.json")
 if previous.is_file():
     pinned = json.loads(previous.read_text())
-    for prior in ("0.1.3-beta", "0.1.3", "0.1.4-beta1"):
+    current = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+    for prior in sorted(pinned):
+        if prior == current:
+            continue
+        if not prior or not all(c.isascii() and (c.isalnum() or c in ".-") for c in prior) or prior in (".", ".."):
+            sys.exit(f"versão inválida no catálogo: {prior}")
         for platform, (_, ext, _) in platforms.items():
             name = f"bfster-{platform}{ext}"
             binary = dist / "releases" / prior / name
@@ -63,7 +69,8 @@ for platform, (folder, ext, flags) in platforms.items():
     tool = dist / f"bfup-{platform}{ext}"
     shutil.copy2(folder / ("bfup" + ext), tool)
     bundle = dist / f"BeFaster-{version}-{platform}.zip"
-    with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as z:
+    pending = bundle.with_suffix(".zip.tmp")
+    with zipfile.ZipFile(pending, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(tool, "bfup" + ext)
         for v, files in catalog.items():
             filename = f"bfster-{platform}{ext}"
@@ -73,7 +80,10 @@ for platform, (folder, ext, flags) in platforms.items():
         editor = Path("editors/vscode") / f"befaster-{version}.vsix"
         if editor.is_file():
             z.write(editor,editor.name)
-        for name in ["INSTALL.md", "CHANGELOG.md", "VALIDATION13.md", "LICENSE", "LANGUAGE_SPEC.md", "releases.json",
+        for name in ["BETA14_3_CLOSE.md", "BETA14_3_REVIEW.md", "BETA14_3.md", "BETA14_3_NEXT.md",
+                     "BETA14_3_EVOLUTION.md", "BETA14_3_ROBUSTNESS.md", "SECURITY.md",
+                     "scripts/seed_direct.py", "benchmarks/beta3/relocate.py", "benchmarks/beta3/round4.py",
+                     *sorted(Path("benchmarks/beta3/close").glob("*.json")), "INSTALL.md", "CHANGELOG.md", "VALIDATION13.md", "LICENSE", "LANGUAGE_SPEC.md", "releases.json",
                      *Path("std").glob("*.*"), "MEMORY_MODEL.md", "TYPE_SYSTEM.md", "tests/stdlib.bfster", *Path("examples").glob("*.bfster"),
                      Path("tests/library12.bfster"),Path("tests/records.bfster"),Path("tests/graph.bfster"),
                      Path("tests/reduce.bfster"), *Path("compiler").glob("*.bfster"),
@@ -93,6 +103,7 @@ for platform, (folder, ext, flags) in platforms.items():
                      "MATURITY.md", "ARCHITECTURE.md", "benchmarks/architecture/README.md",
                      *Path("benchmarks/architecture").glob("*.json")]:
             z.write(name)
+    pending.replace(bundle)
     for path in [bundle, tool]:
         Path(str(path)+".sha256").write_text(f"{digest(path)}  {path.name}\n")
     print(bundle)
