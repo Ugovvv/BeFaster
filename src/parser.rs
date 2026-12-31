@@ -32,6 +32,7 @@ pub enum Stmt {
     Out(Vec<Expr>, bool),
     Assert(Expr),
     If(Expr, Block, Block),
+    Chain(Vec<(Expr, Block)>, Block),
     While(Expr, Block),
     For(Token, Expr, Expr, bool, Block),
     Return(Token, Option<Expr>),
@@ -276,7 +277,7 @@ impl Parser {
             };
             if !matches!(
                 stmt,
-                Stmt::If(..) | Stmt::While(..) | Stmt::For(..) | Stmt::Match(..)
+                Stmt::If(..) | Stmt::Chain(..) | Stmt::While(..) | Stmt::For(..) | Stmt::Match(..)
             ) && !self.at("}")
                 && !self.eat(";")
             {
@@ -420,26 +421,40 @@ impl Parser {
             }
         }
     }
-    #[cfg(not(feature = "body-parser"))]
-    fn condition(&mut self, ordinal: Option<usize>) -> Result<Stmt> {
+    fn condition(&mut self, mut ordinal: Option<usize>) -> Result<Stmt> {
         self.enter()?;
-        let cond = self.expression()?;
-        let yes = self.block()?;
-        let no = if self.eat("elif") {
-            vec![self.condition(None)?]
-        } else if self.eat("else") {
-            if self.eat("if") {
-                vec![self.condition(None)?]
+        let mut arms = Vec::new();
+        let tail = loop {
+            let cond = self.expression()?;
+            let yes = self.block()?;
+            #[cfg(feature = "body-parser")]
+            let next = self.step(&mut [5, 0, 0])?;
+            #[cfg(not(feature = "body-parser"))]
+            let next = if self.eat("elif") {
+                22
+            } else if self.eat("else") {
+                if self.eat("if") { 22 } else { 23 }
+            } else if self.at("<<") {
+                24
             } else {
-                self.block()?
+                25
+            };
+            arms.push((cond, yes));
+            match next {
+                22 => ordinal = None,
+                23 => break self.block()?,
+                24 => break self.push_branch(ordinal, &arms.last().unwrap().1)?,
+                25 => break vec![],
+                _ => return Err(self.cur().err("ação inválida após if")),
             }
-        } else if self.at("<<") {
-            self.push_branch(ordinal, &yes)?
-        } else {
-            vec![]
         };
         self.depth -= 1;
-        Ok(Stmt::If(cond, yes, no))
+        if arms.len() == 1 {
+            let (cond, yes) = arms.pop().unwrap();
+            Ok(Stmt::If(cond, yes, tail))
+        } else {
+            Ok(Stmt::Chain(arms, tail))
+        }
     }
     fn output(&mut self, newline: bool) -> Result<Stmt> {
         if self.at("[") {

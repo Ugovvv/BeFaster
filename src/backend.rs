@@ -527,6 +527,21 @@ impl Emitter {
                     self.line(&format!("return {x};"))
                 }
                 Stmt::Return(None) => {self.leave();self.line("return;")},
+                Stmt::Chain(arms, tail) => {
+                    // Keep C nesting bounded and leave loop break/continue untouched.
+                    self.temp += 1;
+                    let label = self.temp;
+                    for (cond, body) in arms {
+                        self.line("{");
+                        let x = self.expr(cond);
+                        self.line(&format!("if ({x}) {{"));
+                        self.block(body);
+                        self.line(&format!("goto bf_join_{label}; }} }}"));
+                    }
+                    self.line("{");
+                    self.block(tail);
+                    self.line(&format!("}} bf_join_{label}: ;"));
+                }
                 Stmt::If(e, y, n) => {
                     let x = self.expr(e);
                     self.line(&format!("if ({x}) {{"));

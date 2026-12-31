@@ -63,7 +63,7 @@ impl Parser {
         }
         Ok(Stmt::Match(value, arms))
     }
-    fn step(&mut self, state: &mut [i32; 3]) -> Result<i32> {
+    pub(super) fn step(&mut self, state: &mut [i32; 3]) -> Result<i32> {
         let tokens = &self.tokens[self.i..];
         let mut codes = [0; 3];
         for (dst, t) in codes.iter_mut().zip(tokens) {
@@ -147,20 +147,5 @@ impl Parser {
         }
         self.depth -= 1;
         Ok(stmts)
-    }
-
-    pub(super) fn condition(&mut self, ordinal: Option<usize>) -> Result<Stmt> {
-        self.enter()?;
-        let cond = self.expression()?;
-        let yes = self.block()?;
-        let no = match self.step(&mut [5, 0, 0])? {
-            22 => vec![self.condition(None)?],
-            23 => self.block()?,
-            24 => self.push_branch(ordinal, &yes)?,
-            25 => vec![],
-            _ => return Err(self.cur().err("ação inválida após if")),
-        };
-        self.depth -= 1;
-        Ok(Stmt::If(cond, yes, no))
     }
 }

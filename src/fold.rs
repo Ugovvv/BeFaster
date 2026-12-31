@@ -25,6 +25,13 @@ pub fn optimize(block: &mut Block) {
             | Stmt::Eval(e)
             | Stmt::Assert(e)
             | Stmt::Return(Some(e)) => fold(e),
+            Stmt::Chain(arms, tail) => {
+                for (e, body) in arms {
+                    fold(e);
+                    optimize(body);
+                }
+                optimize(tail);
+            }
             Stmt::If(e, y, n) => {
                 fold(e);
                 optimize(y);

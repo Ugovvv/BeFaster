@@ -269,6 +269,21 @@ impl Builder {
                     }
                     self.emit(Op::Effect)
                 }
+                Stmt::Chain(arms, tail) => {
+                    let join = self.new_block();
+                    for (cond, body) in arms {
+                        let yes = self.new_block();
+                        let next = self.new_block();
+                        self.condition(cond, yes, next);
+                        self.at = yes;
+                        self.block(body, scope);
+                        self.finish(Exit::Jump(join));
+                        self.at = next;
+                    }
+                    self.block(tail, scope);
+                    self.finish(Exit::Jump(join));
+                    self.at = join;
+                }
                 Stmt::If(cond, y, n) => {
                     let yes = self.new_block();
                     let no = self.new_block();

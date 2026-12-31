@@ -600,6 +600,13 @@ impl Checker {
                         .collect::<Result<_>>()?;
                     Stmt::Out(values, *nl)
                 }
+                S::Chain(arms, tail) => {
+                    let mut cases = Vec::with_capacity(arms.len());
+                    for (cond, body) in arms {
+                        cases.push((self.value(cond, Some(Type::Bool))?, self.block(body)?));
+                    }
+                    Stmt::Chain(cases, self.block(tail)?)
+                }
                 S::If(e, y, n) => {
                     let cond = self.value(e, Some(Type::Bool))?;
                     let yes = self.block(y)?;

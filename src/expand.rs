@@ -52,6 +52,22 @@ fn block(out: &mut String, body: &Block, level: usize) {
             .unwrap(),
             Stmt::Expr(e) => out.push_str(&expression(e)),
             Stmt::Assert(e) => write!(out, "assert({})", expression(e)).unwrap(),
+            Stmt::Chain(arms, tail) => {
+                for (i, (cond, body)) in arms.iter().enumerate() {
+                    write!(
+                        out,
+                        "{} {}",
+                        if i == 0 { "if" } else { " elif" },
+                        expression(cond)
+                    )
+                    .unwrap();
+                    block(out, body, level + 1);
+                }
+                if !tail.is_empty() {
+                    out.push_str(" else");
+                    block(out, tail, level + 1);
+                }
+            }
             Stmt::If(cond, yes, no) => {
                 write!(out, "if {}", expression(cond)).unwrap();
                 block(out, yes, level + 1);

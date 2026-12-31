@@ -321,6 +321,21 @@ impl Builder<'_> {
                     self.cleanup(0);
                     self.emit(e.as_ref().map_or(0, |x| x.pos), Op::Ret(r));
                 }
+                Stmt::Chain(arms, tail) => {
+                    let mut exits = Vec::with_capacity(arms.len());
+                    for (cond, body) in arms {
+                        let other = self.branch_false(cond)?;
+                        self.block(body)?;
+                        exits.push(self.emit(cond.pos, Op::Jump(0)));
+                        if let Some(pc) = other {
+                            self.patch(pc);
+                        }
+                    }
+                    self.block(tail)?;
+                    for pc in exits {
+                        self.patch(pc);
+                    }
+                }
                 Stmt::If(cond, a, b) => {
                     let other = self.branch_false(cond)?;
                     self.block(a)?;

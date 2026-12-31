@@ -158,6 +158,7 @@ pub enum Stmt {
     Assert(Expr),
     Eval(Expr),
     If(Expr, Block, Block),
+    Chain(Vec<(Expr, Block)>, Block),
     While(Expr, Block),
     For(Id, Expr, Expr, bool, Block),
     Return(Option<Expr>),
