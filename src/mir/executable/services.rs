@@ -7,6 +7,29 @@ use std::collections::{BTreeSet, VecDeque};
 pub(super) fn signature(name: &str) -> Option<(&'static [Ty], Ty)> {
     use Ty::*;
     let sig: (&'static [Ty], Ty) = match name {
+        "matmul" => (
+            &[
+                Buffer(Elem::I32),
+                Buffer(Elem::I32),
+                Buffer(Elem::I32),
+                I32,
+                I32,
+                I32,
+            ],
+            Unit,
+        ),
+        "matmul_f64" => (
+            &[
+                Buffer(Elem::F64),
+                Buffer(Elem::F64),
+                Buffer(Elem::F64),
+                I32,
+                I32,
+                I32,
+            ],
+            Unit,
+        ),
+        "scaled_add" => (&[Buffer(Elem::I32), Buffer(Elem::I32), I32], Unit),
         "reduce_bounds" => (&[I32, I32, I32], Unit),
         "reduce_count" => (&[I32, Bool], I32),
         "reduce_all" | "reduce_any" => (&[Bool, Bool], Bool),

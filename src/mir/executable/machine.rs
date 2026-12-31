@@ -211,6 +211,12 @@ impl Image {
             let v = &mut frame.values;
             let sizes = &mut frame.sizes;
             match op {
+                Op::Service(d, name, args)
+                    if matches!(name.as_str(), "matmul" | "matmul_f64" | "scaled_add") =>
+                {
+                    buffers::linear_algebra(name, args, v, *line, &mut report.steps, budget)?;
+                    v[*d] = Value::Unit;
+                }
                 Op::Service(d, name, args) => {
                     let value = model.invoke(name, args, v, *line, &mut report)?;
                     if matches!(name.as_str(), "text_concat" | "text_substring") {

@@ -158,3 +158,93 @@ impl Buffer {
         Ok(result)
     }
 }
+
+// Scalar reference independent of the native dispatch, range proof and
+// packing. The verifier fixes element types, argument order and arity.
+pub(super) fn linear_algebra(
+    op: &str,
+    args: &[Reg],
+    values: &[Value],
+    line: usize,
+    steps: &mut u64,
+    budget: u64,
+) -> Result<(), Failure> {
+    let arg = |i: usize| &values[args[i]];
+    let dst = arg(0).buffer()?;
+    let a = arg(1).buffer()?;
+    let mut charge = |work: u64| -> Result<(), Failure> {
+        if work > budget.saturating_sub(*steps) {
+            return Err(Limit("passos"));
+        }
+        *steps += work;
+        Ok(())
+    };
+    let madd = |acc: i32, x: i32, y: i32| {
+        x.checked_mul(y)
+            .and_then(|p| acc.checked_add(p))
+            .ok_or(Trap(line, "overflow"))
+    };
+    if op == "scaled_add" {
+        if dst.len != a.len {
+            return Err(Trap(line, "vetores de tamanhos diferentes"));
+        }
+        charge(dst.len as u64)?;
+        let factor = arg(2).int()? as i32;
+        for i in 0..dst.len as i64 {
+            let sum = madd(
+                dst.get(i, line)?.int()? as i32,
+                a.get(i, line)?.int()? as i32,
+                factor,
+            )?;
+            dst.set(i, &Value::Int(i64::from(sum)), line)?;
+        }
+        return Ok(());
+    }
+    let b = arg(2).buffer()?;
+    let (m, k, n) = (arg(3).int()?, arg(4).int()?, arg(5).int()?);
+    if m < 0
+        || k < 0
+        || n < 0
+        || m * k != a.len as i64
+        || k * n != b.len as i64
+        || m * n != dst.len as i64
+    {
+        return Err(Trap(line, "dimensões incompatíveis"));
+    }
+    if dst.len == 0 {
+        return Ok(());
+    }
+    charge(dst.len as u64 * (k as u64 + 1))?;
+    let (m, k, n) = (m as usize, k as usize, n as usize);
+    for row in 0..m {
+        for col in 0..n {
+            // Release both input borrows before each write. Disjoint views
+            // may be backed by the very same owner.
+            let cell = {
+                let left = a.cells.borrow();
+                let right = b.cells.borrow();
+                let x = left
+                    .get(a.offset + row * k..a.offset + (row + 1) * k)
+                    .ok_or(Invalid("vista expirada"))?;
+                let y = right
+                    .get(b.offset..b.offset + b.len)
+                    .ok_or(Invalid("vista expirada"))?;
+                if op == "matmul_f64" {
+                    let mut acc = 0.0;
+                    for (p, &v) in x.iter().enumerate() {
+                        acc += f64::from_bits(v as u64) * f64::from_bits(y[p * n + col] as u64);
+                    }
+                    Value::Float(acc.to_bits())
+                } else {
+                    let mut acc = 0;
+                    for (p, &v) in x.iter().enumerate() {
+                        acc = madd(acc, v as i32, y[p * n + col] as i32)?;
+                    }
+                    Value::Int(i64::from(acc))
+                }
+            };
+            dst.set((row * n + col) as i64, &cell, line)?;
+        }
+    }
+    Ok(())
+}
