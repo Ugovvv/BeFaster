@@ -27,8 +27,9 @@ fn inspect(paths: &[PathBuf], options: &Options) -> Option<Keys> {
     let mut keys = Keys::new();
     for path in paths {
         let src = fs::read_to_string(path).ok()?;
-        let sources = source_key(path, &src)?;
-        let p = bfster::analyze_at(&src, path.parent()).ok()?;
+        // Re-read and resolve every dependency. No hit bypasses diagnostics.
+        source_key(path, &src)?;
+        let mut p = bfster::analyze_at(&src, path.parent()).ok()?;
         // An allowlist: everything the reference machine currently supports
         // depends only on source and argv. Never assume a new primitive is pure.
         let image = bfster::mir::executable::lower(&p, &src).ok()?;
@@ -36,7 +37,19 @@ fn inspect(paths: &[PathBuf], options: &Options) -> Option<Keys> {
             return None;
         }
         let gc = if options.no_gc { "no-gc" } else { "gc" };
-        let snap = Snapshot::new(path, &sources, options.release, &["test-graph-v1", gc]).ok()?;
+        if options.no_gc && p.gc_site.is_some() {
+            return None;
+        }
+        // A dependency edit matters only if its reachable product changed.
+        // Keep the test itself in the key, including edits to its assertions.
+        if options.release {
+            for f in &mut p.functions {
+                bfster::fold::optimize(&mut f.body);
+            }
+        }
+        let generated = bfster::backend::emit(&p, &src, options.release);
+        let product = format!("{}:{}{}", src.len(), src, generated);
+        let snap = Snapshot::new(path, &product, options.release, &["test-product-v2", gc]).ok()?;
         keys.insert(path.to_str()?.to_owned(), snap.fingerprint());
     }
     Some(keys)
@@ -89,7 +102,7 @@ impl Plan {
             _ => false,
         };
         let decision = match (unchanged, self.mode) {
-            (true, Mode::Affected) => "pulado, entradas idênticas",
+            (true, Mode::Affected) => "pulado, teste e C alcançável idênticos",
             (true, Mode::Audit) => "auditoria, seria pulado",
             (false, _) if self.old.is_some() => {
                 "selecionado, teste, dependência ou configuração mudou"

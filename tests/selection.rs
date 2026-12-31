@@ -113,3 +113,23 @@ fn incomplete_history_build_flags_and_unknown_effects_force_full_tests() {
     }
     run(dir, &[], 0, "3 teste(s)");
 }
+
+#[test]
+fn unrelated_helper_in_shared_module_does_not_force_a_rerun() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    project(dir);
+    let leaf = dir.join("lib/c.bfster");
+    fs::write(&leaf, "fn get():i32{ret 1} fn unused():i32{ret 7}").unwrap();
+    run(dir, &["--affected"], 0, "2 executado(s)");
+    fs::write(&leaf, "fn get():i32{ret 1} fn unused():i32{ret 8}").unwrap();
+    run(dir, &["--affected"], 0, "0 executado(s), 2 pulado(s)");
+    // Type errors are observed even when the invalid function is never called.
+    fs::write(&leaf, "fn get():i32{ret 1} fn unused():i32{ret false}").unwrap();
+    run(
+        dir,
+        &["--affected"],
+        1,
+        "2 executado(s), 0 pulado(s), 1 falha(s)",
+    );
+}

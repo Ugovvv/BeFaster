@@ -143,6 +143,16 @@ impl Snapshot {
     }
 }
 
+// Only a standalone keyword can start an import. Keep ambiguous comments
+// and strings conservative, but identifiers like "unused" are not imports.
+fn possible_import(source: &str) -> bool {
+    let ident = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_';
+    let bytes = source.as_bytes();
+    source
+        .match_indices("use")
+        .any(|(i, _)| (i == 0 || !ident(&bytes[i - 1])) && !bytes.get(i + 3).is_some_and(ident))
+}
+
 // Fast path for the canonical one-import-per-line syntax. When the
 // preamble is ambiguous, fall back to the parser and the emitted-C cache.
 pub fn source_key(file: &Path, source: &str) -> Option<String> {
@@ -159,7 +169,7 @@ pub fn source_key(file: &Path, source: &str) -> Option<String> {
         let path = file.canonicalize().ok()?;
         let name = path.to_str()?;
         write!(&mut key, "{}:{}{}:{}", name.len(), name, body.len(), body).ok()?;
-        if !body.contains("use") {
+        if !possible_import(&body) {
             continue;
         }
         let mut rest = body.as_str();
@@ -194,7 +204,7 @@ pub fn source_key(file: &Path, source: &str) -> Option<String> {
                 pending.push((path, src, level + 1));
             }
         }
-        if rest.contains("use") {
+        if possible_import(rest) {
             return None;
         }
     }
