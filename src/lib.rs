@@ -15,6 +15,8 @@ pub mod lsp;
 pub mod mir;
 pub mod parser;
 pub mod profile;
+mod replace;
+pub use replace::replace;
 
 #[derive(Debug)]
 pub struct Error {
@@ -163,7 +165,9 @@ pub fn diagnostic(path: &str, source: &str, e: &Error) -> String {
 }
 
 pub fn format(source: &str) -> Result<String> {
-    let tokens = lexer::lex(source)?;
+    let mut comments = vec![];
+    let tokens = lexer::lex_comments(source, Some(&mut comments))?;
+    let mut spans = comments.iter().peekable();
     parser::parse(tokens.clone())?;
     let mut depth = 0usize;
     let mut i = 0;
@@ -188,6 +192,16 @@ pub fn format(source: &str) -> Result<String> {
                 first = false
             }
             i += 1;
+        }
+        // A block can contain a drawing or a table. Keep entire touched
+        // lines, including their original CRLF and significant trailing spaces.
+        while spans.peek().is_some_and(|span| span.end <= start) {
+            spans.next();
+        }
+        if spans.peek().is_some_and(|span| span.start < end) {
+            out.push_str(line);
+            start = end;
+            continue;
         }
         if !line.trim().is_empty() {
             out.push_str(&"    ".repeat(padding));

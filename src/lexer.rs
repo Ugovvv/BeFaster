@@ -49,6 +49,15 @@ impl Token {
 }
 
 pub fn lex(source: &str) -> Result<Vec<Token>> {
+    lex_comments(source, None)
+}
+
+// Only inspect gaps left by the scanner. Quotes in a string are opaque,
+// and // consumes the rest of its line even when it contains /*.
+pub(crate) fn lex_comments(
+    source: &str,
+    comments: Option<&mut Vec<std::ops::Range<usize>>>,
+) -> Result<Vec<Token>> {
     if source.len() > ((i32::MAX - 6) / 6) as usize {
         return Err(Token::new(0, "").err("fonte grande demais"));
     }
@@ -83,6 +92,33 @@ pub fn lex(source: &str) -> Result<Vec<Token>> {
         .err(message));
     }
     ranges.truncate(n as usize);
+    if let Some(spans) = comments {
+        let mut start = 0;
+        for (end, next) in ranges
+            .chunks_exact(2)
+            .map(|pair| (pair[0] as usize, pair[1] as usize))
+            .chain(std::iter::once((source.len(), source.len())))
+        {
+            while start < end {
+                let gap = &source[start..end];
+                if gap.starts_with("//") {
+                    start += gap.find('\n').unwrap_or(gap.len());
+                } else if let Some(rest) = gap.strip_prefix("/*") {
+                    let close = rest
+                        .find("*/")
+                        .ok_or_else(|| Token::new(start, "/*").err("comentário sem fechamento"))?;
+                    let after = start + 4 + close;
+                    if source[start..after].contains('\n') {
+                        spans.push(start..after);
+                    }
+                    start = after;
+                } else {
+                    start += gap.chars().next().unwrap().len_utf8();
+                }
+            }
+            start = next;
+        }
+    }
     let count = ranges.len() / 2 + 1;
     let mut metadata = vec![0; count * 2];
     let suites = crate::native::token_info(bytes, &ranges, &mut metadata);

@@ -4,7 +4,6 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs,
-    io::Write,
     path::{Path, PathBuf},
 };
 type Packages = BTreeMap<String, Value>;
@@ -37,8 +36,13 @@ pub fn resolve(project: &Path, name: &str) -> Result<(PathBuf, String)> {
 }
 pub fn command(args: &[String]) -> Result<u8> {
     let lock = Path::new(LOCK);
-    let mut entries = if lock.exists() {
-        read(lock)?
+    let original = match fs::read(lock) {
+        Ok(bytes) => Some(bytes),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e.into()),
+    };
+    let mut entries: Packages = if let Some(bytes) = &original {
+        serde_json::from_slice(bytes)?
     } else {
         Packages::new()
     };
@@ -118,9 +122,8 @@ pub fn command(args: &[String]) -> Result<u8> {
             );
         }
     }
-    let mut tmp = tempfile::NamedTempFile::new_in(".")?;
-    writeln!(tmp, "{}", serde_json::to_string_pretty(&entries)?)?;
-    tmp.as_file().sync_all()?;
-    tmp.persist(lock)?;
+    let mut bytes = serde_json::to_vec_pretty(&entries)?;
+    bytes.push(b'\n');
+    crate::replace(lock, original.as_deref(), &bytes)?;
     Ok(0)
 }

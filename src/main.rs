@@ -327,7 +327,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             if verify {
                 return Err(format!("{} precisa de formatação", file.display()).into());
             }
-            fs::write(file, formatted)?;
+            bfster::replace(file, Some(src.as_bytes()), formatted.as_bytes())?;
         }
         return Ok(0);
     }
