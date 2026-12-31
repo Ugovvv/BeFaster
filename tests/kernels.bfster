@@ -27,6 +27,11 @@ fn exercise(m: i32, k: i32, n: i32):
             assert(f == d[row * n + col] && v == z[row * n + col])
 
 fn main():
+    for i in 0..18:
+        exercise(i, 0, 1)
+        exercise(i, 63, 1)
+        exercise(i, 64, 1)
+        exercise(i, 129, 1)
     exercise(0, 4, 5)
     exercise(4, 0, 8)
     exercise(5, 7, 0)

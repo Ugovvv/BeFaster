@@ -1,3 +1,13 @@
+// For a single output column the reduction is contiguous. Reassociation
+// is exact only after the same absolute bound as the general kernel.
+static inline __attribute__((always_inline)) void bf_dot_rows(
+    int32_t *restrict d,const int32_t *a,const int32_t *b,int m,int k) {
+    for(int r=0;r<m;r++) {
+        int32_t total=0;
+        for(int p=0;p<k;p++) total+=a[r*k+p]*b[p];
+        d[r]=total;
+    }
+}
 // Four output rows share each load of the right-hand matrix. Entry is
 // guarded by a proof that every product and every partial sum fits in i32.
 static inline __attribute__((always_inline)) void bf_rows(
@@ -78,7 +88,8 @@ __attribute__((target("avx2"))) static bool bf_packed(
 }
 __attribute__((target("avx2"))) static void bf_rows_avx2(
     int32_t *dst,const int32_t *a,const int32_t *b,int m,int k,int n) {
-    bf_rows(dst,a,b,m,k,n);
+    if(n==1) bf_dot_rows(dst,a,b,m,k);
+    else bf_rows(dst,a,b,m,k,n);
 }
 #endif
 static uint64_t bf_max_abs(Array a) {
@@ -107,7 +118,8 @@ static void bf_matmul(Array out,Array left,Array right,int m,int k,int n,int lin
             return;
         }
 #endif
-        bf_rows(d,a,b,m,k,n);
+        if(n==1) bf_dot_rows(d,a,b,m,k);
+        else bf_rows(d,a,b,m,k,n);
     } else {
         for (int row=0;row<m;row++)
             for (int p=0;p<k;p++)
@@ -191,6 +203,28 @@ static void bf_matmul_f64(Array out,Array left,Array right,int m,int k,int n,int
        (int64_t)k*n!=right.len || (int64_t)m*n!=out.len)
         fail(line,"dimensões incompatíveis");
     if(!out.len)return;
+    if(n==1){
+        // Four independent chains. Do not reassociate the floating point sum.
+        double *d=out.data;
+        const double *a=left.data,*b=right.data;
+        int r=0;
+        for(;m-r>=4;r+=4){
+            double x=0,y=0,z=0,w=0;
+            for(int p=0;p<k;p++){
+                x+=a[r*k+p]*b[p];
+                y+=a[(r+1)*k+p]*b[p];
+                z+=a[(r+2)*k+p]*b[p];
+                w+=a[(r+3)*k+p]*b[p];
+            }
+            d[r]=x;d[r+1]=y;d[r+2]=z;d[r+3]=w;
+        }
+        for(;r<m;r++){
+            double x=0;
+            for(int p=0;p<k;p++) x+=a[r*k+p]*b[p];
+            d[r]=x;
+        }
+        return;
+    }
     memset(out.data,0,(size_t)out.len*sizeof(double));
     if(!k)return;
 #if !defined(BF_PORTABLE) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
