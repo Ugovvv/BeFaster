@@ -23,7 +23,7 @@ const HELP: &str = "bfster — BeFaster
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
   bfster check [ARQUIVO.bfster] [--cache] [--no-files] [--json] [--timings]
   bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units [--batch N] [--jobs N] | --x64 | --emit-asm] [--timings]
-  bfster smt [ARQUIVO.bfster]
+  bfster smt [ARQUIVO.bfster] [--function NOME] [--range MIN MAX] [--returns MIN MAX]
   bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM]
   bfster interpret [ARQUIVO.bfster] [--stats] [-- ARG...]
   bfster run [ARQUIVO.bfster] [--release] [--x64] [--stats] [-- ARG...]
@@ -60,6 +60,8 @@ struct Options {
     no_gc: bool,
     incremental: bool,
     selection: Option<selection::Mode>,
+    function: Option<String>,
+    returns: Option<(i32, i32)>,
     range: Option<(i32, i32)>,
     no_files: bool,
     json: bool,
@@ -99,10 +101,17 @@ fn cli() -> Result<u8> {
             "--expect" if cmd == "bench" => {
                 options.bench.expect = Some(args.next().ok_or("faltou saída esperada")?)
             }
-            "--range" if cmd == "validate" => {
+            "--function" if cmd == "smt" => {
+                options.function = Some(args.next().ok_or("faltou nome")?)
+            }
+            "--range" | "--returns" if cmd == "smt" || (cmd == "validate" && a == "--range") => {
                 let lo = args.next().ok_or("faltou início")?.parse()?;
                 let hi = args.next().ok_or("faltou fim")?.parse()?;
-                options.range = Some((lo, hi));
+                if a == "--range" {
+                    options.range = Some((lo, hi));
+                } else {
+                    options.returns = Some((lo, hi));
+                }
             }
             "--cache"
                 if matches!(
@@ -493,7 +502,21 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             return validate::run(&image, &mut program, &src, options.range);
         }
         if cmd == "smt" {
-            match image.trap_query() {
+            let root = if let Some(name) = &options.function {
+                let mut ids = program
+                    .functions
+                    .iter()
+                    .filter(|f| &f.name.text == name)
+                    .map(|f| f.name.pos);
+                let id = ids.next().ok_or("função desconhecida")?;
+                if ids.next().is_some() {
+                    return Err("função ambígua".into());
+                }
+                Some(id)
+            } else {
+                None
+            };
+            match image.contract_query(root, options.range, options.returns) {
                 Ok(query) => {
                     print!("{query}");
                     return Ok(0);

@@ -1,10 +1,12 @@
-//! QF_BV trap query for an acyclic main. Each SSA definition is constant-size.
+//! QF_BV trap query for an acyclic call tree. Each SSA definition is constant-size.
 //! Only forward edges are accepted. Never publish a partially built query.
 use super::*;
 use std::fmt::Write;
 
 #[derive(Clone)]
 struct Path {
+    id: Id,
+    caller: Option<(Reg, Rc<Path>)>,
     pc: usize,
     guard: String,
     regs: Vec<String>,
@@ -102,16 +104,49 @@ impl Query {
 
 impl Image {
     pub fn trap_query(&self) -> Result<String, String> {
-        let f = &self.functions[&self.main];
+        self.contract_query(None, None, None)
+    }
+    pub fn contract_query(
+        &self,
+        root: Option<usize>,
+        range: Option<(i32, i32)>,
+        returns: Option<(i32, i32)>,
+    ) -> Result<String, String> {
+        let id = root.unwrap_or(self.main);
+        let f = self.functions.get(&id).ok_or("função não alcançável")?;
+        if root.is_some() && (f.params != 1 || f.types.first() != Some(&Ty::I32)) {
+            return Err("contrato requer um parâmetro i32".into());
+        }
+        if returns.is_some() && (root.is_none() || f.result != Ty::I32) {
+            return Err("--returns requer --function e retorno i32".into());
+        }
+        if range.into_iter().chain(returns).any(|(lo, hi)| lo > hi) {
+            return Err("intervalo invertido".into());
+        }
+        let within = |x: &str, (lo, hi): (i32, i32)| {
+            format!(
+                "(and (bvsge {x} (_ bv{} 32)) (bvsle {x} (_ bv{} 32)))",
+                lo as u32, hi as u32
+            )
+        };
         if f.types.len() > 2048 {
             return Err("mais de 2048 registradores".into());
         }
         let mut q = Query::default();
         q.text.push_str("; BeFaster: one supplied i32 argument, no others\n(set-logic QF_BV)\n(declare-const arg0 (_ BitVec 32))\n");
+        let mut regs = vec![String::new(); f.types.len()];
+        if root.is_some() {
+            regs[0] = "arg0".into();
+        }
+        if let Some(bounds) = range {
+            writeln!(q.text, "(assert {})", within("arg0", bounds)).unwrap();
+        }
         let mut paths = vec![Path {
+            id,
+            caller: None,
             pc: 0,
             guard: "true".into(),
-            regs: vec![String::new(); f.types.len()],
+            regs,
         }];
         let mut visits = 0;
         while let Some(mut p) = paths.pop() {
@@ -120,6 +155,7 @@ impl Image {
                 if visits > 8192 || paths.len() > 128 {
                     return Err("limite de exploração simbólica".into());
                 }
+                let f = &self.functions[&p.id];
                 let inst = &f.code[p.pc];
                 p.pc += 1;
                 match &inst.op {
@@ -134,7 +170,7 @@ impl Image {
                     Op::Not(d, s) => {
                         p.regs[*d] = q.bind(Ty::Bool, &format!("(not {})", p.regs[*s]))?
                     }
-                    Op::Arg(d, i, default) => {
+                    Op::Arg(d, i, default) if root.is_none() => {
                         let ix = p.regs[*i].clone();
                         q.trap(
                             &mut p,
@@ -165,7 +201,48 @@ impl Image {
                     }
                     Op::Jump(dest) if *dest >= p.pc => p.pc = *dest,
                     Op::Out(..) => {} // I/O itself is outside this query.
-                    Op::Ret(_) => break,
+                    Op::Call(dst, callee, args) => {
+                        let next = &self.functions[callee];
+                        if next.guard.is_some() || next.types.len() > 2048 {
+                            return Err("chamada recursiva ou grande demais".into());
+                        }
+                        let mut frame = &p;
+                        let mut depth = 1;
+                        while let Some((_, parent)) = &frame.caller {
+                            depth += 1;
+                            if depth >= 32 {
+                                return Err("limite de chamadas simbólicas".into());
+                            }
+                            frame = parent;
+                        }
+                        let mut regs = vec![String::new(); next.types.len()];
+                        for (i, &arg) in args.iter().enumerate() {
+                            regs[i] = p.regs[arg].clone();
+                        }
+                        p = Path {
+                            id: *callee,
+                            pc: 0,
+                            regs,
+                            guard: p.guard.clone(),
+                            caller: Some((*dst, Rc::new(p))),
+                        };
+                    }
+                    Op::Ret(r) => {
+                        if let Some((dst, frame)) = p.caller.take() {
+                            let mut caller = Rc::unwrap_or_clone(frame);
+                            caller.guard = p.guard;
+                            if let Some(src) = r {
+                                caller.regs[dst] = p.regs[*src].clone();
+                            }
+                            p = caller;
+                        } else {
+                            if let (Some(src), Some(bounds)) = (r, returns) {
+                                let bad = format!("(not {})", within(&p.regs[*src], bounds));
+                                q.trap(&mut p, inst, "postcondition", &bad)?;
+                            }
+                            break;
+                        }
+                    }
                     _ => {
                         return Err(format!(
                             "operação fora do fragmento SMT na linha {}",

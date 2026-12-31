@@ -69,7 +69,7 @@ fn smt_refuses_partial_queries() {
     );
     for src in [
         "fn main(){loop{}}",
-        "fn f(){} fn main(){f()}",
+        "fn f(){f()} fn main(){f()}",
         "fn main(){@::out(1.0)}",
     ] {
         let r = cli("smt", src, &[]);
@@ -103,4 +103,41 @@ fn file_policy_explains_transitive_use_but_accepts_dead_helper() {
             .status
             .success()
     );
+}
+
+#[test]
+fn symbolic_contracts_check_each_return() {
+    let src =
+        "fn g(x:i32):i32{if x<0{ret -x} ret x} fn f(x:i32):i32{ret g(x)+1} fn main(){@::out(f(0))}";
+    let r = cli(
+        "smt",
+        src,
+        &[
+            "--function",
+            "f",
+            "--range",
+            "-4",
+            "5",
+            "--returns",
+            "1",
+            "6",
+        ],
+    );
+    assert!(r.status.success(), "{r:?}");
+    assert_eq!(
+        String::from_utf8(r.stdout)
+            .unwrap()
+            .matches("postcondition")
+            .count(),
+        6
+    );
+    for args in [
+        vec!["--range", "1", "0"],
+        vec!["--returns", "0", "2"],
+        vec!["--function", "main"],
+        vec!["--function", "absent"],
+    ] {
+        let r = cli("smt", src, &args);
+        assert!(!r.status.success() && r.stdout.is_empty());
+    }
 }
