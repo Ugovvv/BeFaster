@@ -484,12 +484,8 @@ impl Parser {
         if source.is_empty() {
             return Err(site.err("Push requer um bloco com saídas"));
         }
-        let mut result = vec![];
-        for stmt in source {
-            let Stmt::Out(args, nl) = stmt else {
-                return Err(site.err("Push aceita apenas saídas @::out ou @::write"));
-            };
-            result.push(Stmt::Out(args.clone(), *nl))
+        if source.iter().any(|s| !matches!(s, Stmt::Out(..))) {
+            return Err(site.err("Push aceita apenas saídas @::out ou @::write"));
         }
         let legacy = self.eat("<");
         let condition = if legacy {
@@ -512,7 +508,9 @@ impl Parser {
             None
         };
         self.need("{")?;
-        let mut replaced = vec![false; source.len()];
+        let mut slots = vec![-1; source.len()];
+        let mut edits = vec![];
+        let mut appended = vec![];
         while !self.eat("}") {
             if self.eat(";") {
                 continue;
@@ -549,19 +547,27 @@ impl Parser {
                 };
                 (idx, self.output(nl)?)
             };
-            if let Some(i) = idx {
-                if replaced[i] {
-                    return Err(token.err("saída já substituída neste Push"));
-                }
-                replaced[i] = true;
-                result[i] = stmt;
-            } else {
-                result.push(stmt)
+            match crate::native::push_slot(&mut slots, idx.map_or(0, |n| n + 1), edits.len()) {
+                0 => appended.push(stmt),
+                1 => edits.push(Some(stmt)),
+                _ => return Err(token.err("saída já substituída neste Push")),
             }
             if !self.at("}") {
                 self.need(";")?
             }
         }
+        let result = source
+            .iter()
+            .zip(slots)
+            .map(|(old, slot)| {
+                if slot < 0 {
+                    old.clone()
+                } else {
+                    edits[slot as usize].take().unwrap()
+                }
+            })
+            .chain(appended)
+            .collect();
         let expanded = if let Some(cond) = condition {
             let no = if self.at("<<") {
                 self.push_branch(None, source)?
@@ -704,6 +710,26 @@ impl Parser {
             }
             36 => {
                 let mut token = token;
+                #[cfg(feature = "body-parser")]
+                if token.name() {
+                    let mut state = [11, 0, 0];
+                    loop {
+                        let action = self.step(&mut state)?;
+                        if action == 44 {
+                            break;
+                        }
+                        let part = &self.tokens[self.i - 1];
+                        if action == 42
+                            && !token.text.contains('<')
+                            && part.pos != token.pos + token.text.len() + 2
+                        {
+                            return Err(part.err("use módulo::função sem espaços"));
+                        }
+                        token.text.push_str(if action == 42 { "::" } else { "." });
+                        token.text.push_str(&part.text);
+                    }
+                }
+                #[cfg(not(feature = "body-parser"))]
                 if token.name() && self.eat("::") {
                     let function = self.ident()?;
                     if !token.text.contains('<') && function.pos != token.pos + token.text.len() + 2
@@ -771,19 +797,15 @@ impl Parser {
         if operators.is_empty() {
             return Ok(lhs);
         }
-        let mut stack = vec![lhs];
-        for &item in &crate::native::postfix(&powers)[1..] {
-            if item > 0 {
-                stack.push(values[item as usize - 1].take().unwrap());
-            } else {
-                let right = stack.pop().unwrap();
-                let left = stack.pop().unwrap();
-                stack.push(Expr {
-                    token: operators[(-item - 1) as usize].take().unwrap(),
-                    kind: Kind::Binary(Box::new(left), Box::new(right)),
-                });
-            }
+        values.insert(0, Some(lhs));
+        for [operator, left, right] in crate::native::reductions(&powers) {
+            let l = values[left as usize].take().unwrap();
+            let r = values[right as usize].take().unwrap();
+            values[left as usize] = Some(Expr {
+                token: operators[operator as usize].take().unwrap(),
+                kind: Kind::Binary(Box::new(l), Box::new(r)),
+            });
         }
-        Ok(stack.pop().unwrap())
+        Ok(values[0].take().unwrap())
     }
 }

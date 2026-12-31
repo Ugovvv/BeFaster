@@ -26,6 +26,7 @@ fn code(t: &Token) -> i32 {
         "elif" => 41,
         "else" => 42,
         "<<" => 43,
+        "." => 46,
         "-" | "!" | "*" | "move" => 44,
         "true" | "false" => 45,
         _ if matches!(t.text.as_bytes().first(), Some(b'0'..=b'9' | b'"')) => 45,

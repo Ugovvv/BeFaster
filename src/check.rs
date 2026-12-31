@@ -2,6 +2,7 @@ use crate::{Result, hir::*, lexer::Token, parser as ast};
 mod builtins;
 mod order;
 mod patterns;
+mod scopes;
 use patterns::Enum;
 use std::collections::HashMap;
 
@@ -26,7 +27,7 @@ struct Checker {
     records: Vec<Record>,
     enums: Vec<Enum>,
     sigs: HashMap<String, Signature>,
-    scopes: Vec<HashMap<String, Local>>,
+    scopes: scopes::Scopes,
     symbols: Vec<Symbol>,
     result: Type,
     loops: usize,
@@ -95,7 +96,7 @@ pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -
         records: vec![],
         enums: vec![],
         sigs: HashMap::new(),
-        scopes: vec![],
+        scopes: Default::default(),
         symbols: vec![],
         result: Type::Void,
         loops: 0,
@@ -210,7 +211,7 @@ pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -
         trace.enter("typing");
         let sig = c.sigs[&f.name.text].clone();
         c.result = sig.result;
-        c.scopes.push(HashMap::new());
+        c.scopes.push();
         let mut args = vec![];
         for ((id, _), ty) in f.params.iter().zip(sig.params) {
             c.bind(id, ty, false, None)?;
@@ -275,19 +276,17 @@ impl Checker {
         })
     }
     fn bind(&mut self, id: &Token, ty: Type, writable: bool, value: Option<Literal>) -> Result<()> {
-        let scope = self.scopes.last_mut().unwrap();
-        if scope.contains_key(&id.text) {
-            return Err(id.err("nome duplicado no mesmo escopo"));
-        }
-        scope.insert(
-            id.text.clone(),
+        if !self.scopes.bind(
+            &id.text,
             Local {
                 id: id.pos,
                 ty,
                 writable,
                 value,
             },
-        );
+        ) {
+            return Err(id.err("nome duplicado no mesmo escopo"));
+        }
         self.symbol(id, id.pos, format!("{}: {ty}", id.text));
         Ok(())
     }
@@ -314,16 +313,13 @@ impl Checker {
     fn resolve(&mut self, t: &Token) -> Result<Local> {
         let var = self
             .scopes
-            .iter()
-            .rev()
-            .find_map(|scope| scope.get(&t.text))
-            .cloned()
+            .get(&t.text)
             .ok_or_else(|| t.err(format!("nome desconhecido '{}'", t.text)))?;
         self.symbol(t, var.id, format!("{}: {}", t.text, var.ty));
         Ok(var)
     }
     fn block(&mut self, b: &ast::Block) -> Result<Block> {
-        self.scopes.push(HashMap::new());
+        self.scopes.push();
         let result = self.statements(b)?;
         self.scopes.pop();
         Ok(result)
@@ -628,7 +624,7 @@ impl Checker {
                     }
                     let end = self.value(z, Some(start.ty))?;
                     self.loops += 1;
-                    self.scopes.push(HashMap::new());
+                    self.scopes.push();
                     self.bind(t, start.ty, false, None)?;
                     let body = self.statements(b)?;
                     self.scopes.pop();

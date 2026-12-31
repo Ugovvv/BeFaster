@@ -62,6 +62,15 @@ def cases():
             ("1", "x", "true", "a.b", "m::f", "Vec", "out", '"á🙂"', "[1,2]", "if", ""),
             ("", ")", "(", "(1,2,)", "(1,,2)", "[1]", "[0..2]", "[0..]", "[", "+1"))
     ]
+    yield "paths", ["fn main(){val x="+a+sep+b+end+"}" for a,sep,b,end in
+                    itertools.product(("x","Vec","true","a.b","write"),(".","::"," ::",":: ",".."),
+                                      ("","y","out","true","mut"),("","()",".foo","[0]"))]
+    yield "push", ["fn main(){if true{"+template+"} <<> "+arm+"{"+edit+"}}"
+                   for template,arm,edit in itertools.product(
+                       ("","@::out(1)","@::write(2);@::out(3)","ret"),
+                       ("else","elif false","<1if> to <else>"),
+                       ("","@::out[1](0)","@::out[2](3)","@::out[0](1)",
+                        "@::out[1](1);@::out[1](2)","@::out(3);@::write[1](0)","!=toprint(4)"))]
     yield "arms", [
         "fn main(){match v{" + first + separator + second + "}}"
         for first, separator, second in itertools.product(

@@ -26,6 +26,9 @@ fn output(s: &mut [i32]) -> Array {
     }
 }
 unsafe extern "C" {
+    fn bfcore_ast_links(post: Array, tree: Array, stack: Array) -> i32;
+    fn bfcore_push_slot(slots: Array, position: i32, edit: i32) -> i32;
+    fn bfcore_scope_step(heads: Array, rows: Array, op: i32, symbol: i32, base: i32) -> i32;
     fn bfcore_cycles(offsets: Array, edges: Array, work: Array, mark: Array) -> i32;
     fn bfcore_assemble(spans: Array, events: Array, size: i32, stream: Array) -> i32;
     fn bfcore_type_order(nodes: Array, edges: Array, order: Array) -> i32;
@@ -85,6 +88,32 @@ pub(crate) fn declaration(tokens: &[i32], mode: i32, rows: &mut [i32]) -> i32 {
 }
 pub(crate) fn layout(tokens: &[i32], events: &mut [i32], stack: &mut [i32]) -> i32 {
     unsafe { bfcore_layout(array(tokens), output(events), output(stack)) }
+}
+pub(crate) fn reductions(powers: &[i32]) -> Vec<[i32; 3]> {
+    let post = postfix(powers);
+    let mut tree = vec![[0; 3]; powers.len()];
+    let mut stack = vec![0; powers.len() + 1];
+    let n = unsafe {
+        bfcore_ast_links(
+            array(&post),
+            output(tree.as_flattened_mut()),
+            output(&mut stack),
+        )
+    };
+    assert_eq!(n as usize, 3 * powers.len());
+    tree
+}
+pub(crate) fn push_slot(slots: &mut [i32], position: usize, edit: usize) -> i32 {
+    unsafe { bfcore_push_slot(output(slots), position as i32, edit as i32) }
+}
+pub(crate) fn scope_step(
+    heads: &mut [i32],
+    rows: &mut [i32],
+    op: i32,
+    symbol: usize,
+    base: usize,
+) -> i32 {
+    unsafe { bfcore_scope_step(output(heads), output(rows), op, symbol as i32, base as i32) }
 }
 pub(crate) fn postfix(powers: &[i32]) -> Vec<i32> {
     let mut out = vec![0; 3 * powers.len() + 1];

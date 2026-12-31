@@ -205,7 +205,7 @@ impl Checker {
                 (i, def.variants[i].1)
             };
             let mut body = vec![];
-            self.scopes.push(HashMap::new());
+            self.scopes.push();
             if let Some(binding) = &arm.binding {
                 let ty = payload.ok_or_else(|| pat.err("variante sem dados"))?;
                 if binding.text != "_" {
