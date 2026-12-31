@@ -5,8 +5,8 @@
 typedef struct Job {
     int32_t (*fn)(int32_t);
     int32_t value;
-    bool ready,cancelled;
-    struct Job *next;
+    bool ready,cancelled,queued;
+    struct Job *next,*prev;
 } Job;
 typedef struct { int32_t capacity,head,count; Job slots[]; } Channel;
 static struct {
@@ -18,6 +18,15 @@ static struct {
     Job *first,*last;
 } pool = {.lock=PTHREAD_MUTEX_INITIALIZER,.jobs=PTHREAD_COND_INITIALIZER,.done=PTHREAD_COND_INITIALIZER};
 
+// Requires pool.lock. No channel scan or search through another queue.
+static void bf_unlink(Job *job) {
+    if(job->prev) job->prev->next=job->next;
+    else pool.first=job->next;
+    if(job->next) job->next->prev=job->prev;
+    else pool.last=job->prev;
+    job->prev=job->next=NULL;
+    job->queued=false;
+}
 static void *bf_worker(void *unused) {
     (void)unused;
     pthread_mutex_lock(&pool.lock);
@@ -25,8 +34,7 @@ static void *bf_worker(void *unused) {
         while (!pool.first && !pool.stop) pthread_cond_wait(&pool.jobs,&pool.lock);
         if (!pool.first) break;
         Job *job=pool.first;
-        pool.first=job->next;
-        if (!pool.first) pool.last=NULL;
+        bf_unlink(job);
         pthread_mutex_unlock(&pool.lock);
         int32_t result=job->fn(job->value);
         pthread_mutex_lock(&pool.lock);
@@ -83,6 +91,8 @@ static bool bf_task_spawn(Channel *ch,int32_t x,int32_t (*f)(int32_t),int line) 
     *slot=(Job){.value=x,.fn=f,.ready=!f};
     if(f) {
         pthread_mutex_lock(&pool.lock);
+        slot->prev=pool.last;
+        slot->queued=true;
         if(pool.last) pool.last->next=slot;
         else pool.first=slot;
         pool.last=slot;
@@ -99,27 +109,14 @@ static int32_t bf_task_pending(Channel *ch,int line) { return ch->count; }
 static int32_t bf_task_cancel(Channel *ch,int line) {
     (void)line;
     pthread_mutex_lock(&pool.lock);
-    for(int32_t i=0;i<ch->count;i++){
-        Job *slot=&ch->slots[((int64_t)i+ch->head)%ch->capacity];
-        if(!slot->ready) slot->cancelled=true;
-    }
     int32_t removed=0;
-    Job **link=&pool.first;
-    pool.last=NULL;
-    while(*link){
-        Job *slot=*link;
-        if(slot->cancelled){
-            *link=slot->next;
-            slot->ready=true;
-            ++removed;
-        }else{
-            pool.last=slot;
-            link=&slot->next;
-        }
-    }
     for(int32_t i=0;i<ch->count;i++){
         Job *slot=&ch->slots[((int64_t)i+ch->head)%ch->capacity];
-        if(!slot->ready) slot->cancelled=false;
+        if(!slot->queued) continue;
+        bf_unlink(slot);
+        slot->cancelled=true;
+        slot->ready=true;
+        ++removed;
     }
     pthread_mutex_unlock(&pool.lock);
     return removed;
