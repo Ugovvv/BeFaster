@@ -84,3 +84,41 @@ fn unsupported_program_builds_whole_and_flags_are_exclusive() {
             .success()
     );
 }
+#[test]
+fn grouped_objects_only_invalidate_the_edited_group() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    for (i, expected, misses) in [(1, "4\n", 2), (2, "5\n", 1), (2, "5\n", 0)] {
+        fs::write(d.join("app.bfster"),format!("fn a():i32{{ret {i}}} fn b():i32{{ret a()+1}} fn c():i32{{ret b()+2}} fn main(){{@::out(c())}}")).unwrap();
+        let out = build(
+            d,
+            &[
+                "--units",
+                "--batch",
+                "2",
+                "--jobs",
+                "2",
+                "--timings",
+                "--cache",
+            ],
+        );
+        assert!(out.status.success(), "{out:?}");
+        let report: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(report["counts"]["object_misses"], misses);
+        assert_eq!(report["counts"]["object_hits"], 2 - misses);
+        assert_eq!(
+            Command::new(d.join(".bfster/release/app"))
+                .output()
+                .unwrap()
+                .stdout,
+            expected.as_bytes()
+        );
+    }
+    for flags in [
+        &["--batch", "3"][..],
+        &["--units", "--batch", "0"],
+        &["--units", "--jobs", "17"],
+    ] {
+        assert!(!build(d, flags).status.success());
+    }
+}

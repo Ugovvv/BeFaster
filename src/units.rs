@@ -1,5 +1,5 @@
 //! Linux-only, opt-in local cache. Preprocess the common header once, then
-//! compile one translation unit per function and always link fresh.
+//! compile bounded groups on a fixed number of workers and always link fresh.
 use super::{Result, cc, incremental::Snapshot};
 use bfster::{backend::Units, profile::Trace};
 use sha2::{Digest, Sha256};
@@ -50,7 +50,13 @@ fn load(file: &Path, key: &str) -> Option<Vec<u8>> {
     Some(object.to_vec())
 }
 
-pub fn build(units: Units, output: &Path, trace: &mut Trace) -> Result<()> {
+pub fn build(
+    units: Units,
+    output: &Path,
+    trace: &mut Trace,
+    batch: usize,
+    jobs: usize,
+) -> Result<()> {
     let dir = output
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -60,11 +66,14 @@ pub fn build(units: Units, output: &Path, trace: &mut Trace) -> Result<()> {
     let root = directory()?;
     trace.enter("preprocess");
     let mut source = units.header;
-    let total = units.bodies.len();
-    for body in units.bodies {
+    let total = units.bodies.len().div_ceil(batch);
+    trace.count("unit_functions", units.bodies.len());
+    for group in units.bodies.chunks(batch) {
         source.push_str(MARK);
         source.push('\n');
-        source.push_str(&body);
+        for body in group {
+            source.push_str(body);
+        }
     }
     // File input prevents pipe deadlock for headers larger than a pipe buffer.
     let input = scratch.path().join("program.c");
@@ -88,6 +97,7 @@ pub fn build(units: Units, output: &Path, trace: &mut Trace) -> Result<()> {
     let recipe = Snapshot::new(output, header, true, FLAGS)?.fingerprint();
     let mut hits = 0;
     let mut objects = vec![];
+    let mut pending = vec![];
     trace.enter("object_lookup");
     for (index, body) in bodies.iter().enumerate() {
         let key = format!(
@@ -103,34 +113,40 @@ pub fn build(units: Units, output: &Path, trace: &mut Trace) -> Result<()> {
             fs::write(&object, data)?;
             hits += 1;
         } else {
-            trace.enter("object_compile");
-            let mut child = cc()
-                .args(FLAGS)
-                .args(["-x", "cpp-output", "-c", "-", "-o"])
-                .arg(&object)
-                .stdin(Stdio::piped())
-                .spawn()?;
-            let mut stdin = child.stdin.take().unwrap();
-            let write = stdin
-                .write_all(header.as_bytes())
-                .and_then(|_| stdin.write_all(body.as_bytes()));
-            drop(stdin);
-            if !child.wait()?.success() {
-                return Err("compilação da unidade falhou".into());
-            }
-            write?;
-            let data = fs::read(&object)?;
-            let tag = Sha256::new()
-                .chain_update(&key)
-                .chain_update(&data)
-                .finalize();
-            let mut temp = tempfile::NamedTempFile::new_in(&root)?;
-            temp.write_all(&tag)?;
-            temp.write_all(&data)?;
-            temp.persist(cache)?;
-            trace.enter("object_lookup");
+            pending.push((object.clone(), key, *body));
         }
         objects.push(object);
+    }
+    trace.enter("object_compile");
+    let workers = jobs.min(pending.len());
+    trace.count("object_workers", workers);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let worker = || -> std::io::Result<()> {
+        while let Some((path, key, body)) =
+            pending.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+        {
+            compile(header, body, &root, key, path)?;
+        }
+        Ok(())
+    };
+    if workers > 1 {
+        std::thread::scope(|scope| -> std::io::Result<()> {
+            let mut threads = Vec::new();
+            for _ in 1..workers {
+                if let Ok(handle) = std::thread::Builder::new().spawn_scoped(scope, worker) {
+                    threads.push(handle);
+                }
+            }
+            let mut result = worker();
+            for thread in threads {
+                result = result.and(thread.join().unwrap_or_else(|_| {
+                    Err(std::io::Error::other("worker de compilação interrompido"))
+                }));
+            }
+            result
+        })?;
+    } else {
+        worker()?;
     }
     trace.count("object_hits", hits);
     trace.count("object_misses", total - hits);
@@ -141,5 +157,33 @@ pub fn build(units: Units, output: &Path, trace: &mut Trace) -> Result<()> {
     }
     trace.enter("publish");
     fs::rename(bin, output)?;
+    Ok(())
+}
+
+fn compile(header: &str, body: &str, root: &Path, key: &str, object: &Path) -> std::io::Result<()> {
+    let mut child = cc()
+        .args(FLAGS)
+        .args(["-x", "cpp-output", "-c", "-", "-o"])
+        .arg(object)
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let mut stdin = child.stdin.take().unwrap();
+    let write = stdin
+        .write_all(header.as_bytes())
+        .and_then(|_| stdin.write_all(body.as_bytes()));
+    drop(stdin);
+    if !child.wait()?.success() {
+        return Err(std::io::Error::other("compilação da unidade falhou"));
+    }
+    write?;
+    let data = fs::read(object)?;
+    let tag = Sha256::new()
+        .chain_update(key)
+        .chain_update(&data)
+        .finalize();
+    let mut temp = tempfile::NamedTempFile::new_in(root)?;
+    temp.write_all(&tag)?;
+    temp.write_all(&data)?;
+    temp.persist(root.join(key))?;
     Ok(())
 }

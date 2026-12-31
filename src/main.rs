@@ -22,7 +22,7 @@ const HELP: &str = "bfster — BeFaster
   bfster std [MÓDULO]
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
   bfster check [ARQUIVO.bfster] [--cache] [--no-files] [--json] [--timings]
-  bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units | --x64 | --emit-asm] [--timings]
+  bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units [--batch N] [--jobs N] | --x64 | --emit-asm] [--timings]
   bfster smt [ARQUIVO.bfster]
   bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM]
   bfster interpret [ARQUIVO.bfster] [--stats] [-- ARG...]
@@ -65,6 +65,8 @@ struct Options {
     json: bool,
     timings: bool,
     units: bool,
+    batch: Option<usize>,
+    jobs: Option<usize>,
     cache: bool,
     x64: bool,
     assembly: bool,
@@ -132,6 +134,18 @@ fn cli() -> Result<u8> {
             "--emit-asm" if cmd == "build" => {
                 options.x64 = true;
                 options.assembly = true;
+            }
+            flag @ ("--batch" | "--jobs") if cmd == "build" => {
+                let n = args.next().ok_or("faltou tamanho")?.parse::<usize>()?;
+                let max = if flag == "--batch" { 128 } else { 16 };
+                if !(1..=max).contains(&n) {
+                    return Err(format!("{flag} exige 1..={max}").into());
+                }
+                if flag == "--batch" {
+                    options.batch = Some(n);
+                } else {
+                    options.jobs = Some(n);
+                }
             }
             "--units" if cmd == "build" => options.units = true,
             "--incremental" if cmd == "build" => options.incremental = true,
@@ -360,6 +374,9 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             "use --x64 em Linux x86-64 sem cache, --emit-c ou --stats, ou --emit-asm sem -o".into(),
         );
     }
+    if !options.units && (options.batch.is_some() || options.jobs.is_some()) {
+        return Err("--batch e --jobs requerem --units".into());
+    }
     if options.units && (options.incremental || emit || !release || !cfg!(target_os = "linux")) {
         return Err("--units requer Linux e build --release sem --incremental ou --emit-c".into());
     }
@@ -538,7 +555,13 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             if path.extension().is_some_and(|s| s == "bfster") || path.is_dir() {
                 return Err("destino inválido para binário".into());
             }
-            units::build(parts, &path, &mut trace)?;
+            units::build(
+                parts,
+                &path,
+                &mut trace,
+                options.batch.unwrap_or(1),
+                options.jobs.unwrap_or(1),
+            )?;
             println!("{}", path.display());
             return Ok(0);
         }
