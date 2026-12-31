@@ -7,6 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -17,7 +19,9 @@ jobs:
       - run: cargo test --locked --test parser_contract --features body-parser
       - run: cargo test --locked --test parser_contract --features body-parser,reference-core
       - run: cargo build --release --locked
-      - run: python3 tests/mir_controls.py
+      - run: python3 tests/parser_diff.py
+      - run: python3 tests/mir_controls.py --corpus
+      - run: timeout 30s python3 tests/lsp_watch.py
       - run: python3 scripts/bootstrap.py target/release/bfster --check
       - run: bash scripts/selfhost.sh
       - run: HOST_CC=clang bash scripts/bootstrap-clean.sh

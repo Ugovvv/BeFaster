@@ -99,6 +99,15 @@ def corpus(bf, root):
     inputs = json.loads(subprocess.check_output(
         [sys.executable, "tests/differential.py", "--extended", "--dump-corpus"], cwd=ROOT))
     counts = Counter()
+    # A regression in lowering must not turn a previously covered program
+    # into a silently skipped case. Keep exclusions tied to named examples.
+    outside = {p.read_text(encoding="utf-8") for p in (ROOT / "examples").glob("*.bfster")
+               if p.stem in {
+                   "binary_digits", "borrow_paths", "gc_pressure", "handoff", "histogram",
+                   "leaderboard", "library", "merge_sort", "moving_average", "network",
+                   "normalize", "numbers", "parallel_filter", "parallel_primes", "reserve",
+                   "shared_dag", "sieve", "sort", "telemetry", "tree", "undo", "weak_cache",
+               }}
     for index, source in enumerate(inputs):
         expected = None
         loop = re.search(r"val n = (\d+).*mut sum = 0.*if k % (\d+) < (\d+)", source, re.S)
@@ -107,7 +116,10 @@ def corpus(bf, root):
             value = sum(k if k % x < y else -k for k in range(n))
             expected = (0, f"{value}\n".encode(), 0)
         try:
-            counts[compare(bf, root, source, expected)] += 1
+            outcome = compare(bf, root, source, expected)
+            if outcome == "limit" or (outcome == "unsupported" and source not in outside):
+                raise RuntimeError(f"unexpected {outcome} in historical case {index}")
+            counts[outcome] += 1
         except Exception:
             print("historical", index, source, flush=True)
             raise
