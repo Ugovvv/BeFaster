@@ -1,0 +1,253 @@
+//! Standalone Linux x86-64 backend. Input is a verified MIR image. Only
+//! numeric identifiers and encoded bytes may cross into assembler syntax.
+use super::*;
+use std::collections::BTreeSet;
+use std::fmt::Write;
+
+#[derive(Default)]
+struct Asm {
+    code: String,
+    pool: BTreeMap<String, usize>,
+    faults: BTreeSet<usize>,
+}
+fn slot(r: Reg) -> String {
+    format!("QWORD PTR [rbp-{}]", (r + 1) * 8)
+}
+impl Asm {
+    fn line(&mut self, s: impl AsRef<str>) {
+        self.code.push_str(s.as_ref());
+        self.code.push('\n');
+    }
+    fn string(&mut self, s: &str) -> usize {
+        let next = self.pool.len();
+        *self.pool.entry(s.to_owned()).or_insert(next)
+    }
+    fn fault(&mut self, line: usize, msg: &str) -> String {
+        let label = self.string(&format!("BeFaster: linha {line}: {msg}\n"));
+        self.faults.insert(label);
+        format!(".Lfail{label}")
+    }
+    fn literal(&mut self, s: &str) {
+        let id = self.string(s);
+        self.line(format!(
+            "lea rsi,[rip+.Ls{id}]\nmov edx,{}\ncall .Lstdout",
+            s.len()
+        ));
+    }
+    fn binary(&mut self, op: &str, ty: Ty, line: usize) -> Result<(), String> {
+        let narrow = ty == Ty::I32;
+        let (x, y) = if narrow {
+            ("eax", "ecx")
+        } else {
+            ("rax", "rcx")
+        };
+        match op {
+            "+" | "-" | "*" => {
+                let instr = match op {
+                    "+" => "add",
+                    "-" => "sub",
+                    _ => "imul",
+                };
+                let fail = self.fault(line, "overflow");
+                self.line(format!("{instr} {x},{y}\njo {fail}"));
+            }
+            "/" | "%" => {
+                let zero = self.fault(line, "divisão por zero");
+                let overflow = self.fault(line, "overflow");
+                let min = if narrow { i32::MIN as i64 } else { i64::MIN };
+                self.line(format!("test rcx,rcx\njz {zero}\ncmp rcx,-1\njne 1f\nmov rdx,{min}\ncmp rax,rdx\nje {overflow}\n1:\ncqo\nidiv rcx"));
+                if op == "%" {
+                    self.line("mov rax,rdx");
+                }
+            }
+            _ => {
+                let cond = match op {
+                    "==" => "e",
+                    "!=" => "ne",
+                    "<" => "l",
+                    "<=" => "le",
+                    ">" => "g",
+                    ">=" => "ge",
+                    _ => return Err("operador x64 não suportado".into()),
+                };
+                if ty == Ty::Text {
+                    self.line("mov rsi,rax\nmov rdi,rcx\ncall .Lstrcmp");
+                } else {
+                    self.line("cmp rax,rcx");
+                }
+                self.line(format!("set{cond} al\nmovzx eax,al"));
+                return Ok(());
+            }
+        }
+        if narrow {
+            self.line("movsxd rax,eax");
+        }
+        Ok(())
+    }
+    fn function(&mut self, id: Id, f: &Function) -> Result<(), String> {
+        if f.types.len() > 65536
+            || f.types
+                .iter()
+                .any(|t| !matches!(t, Ty::I32 | Ty::I64 | Ty::Bool | Ty::Unit | Ty::Text))
+        {
+            return Err(format!("tipo ou quadro fora do backend x64 em f{id}"));
+        }
+        self.line(format!(
+            "f{id}:\npush rbp\nmov rbp,rsp\nsub rsp,{}",
+            8 * f.types.len()
+        ));
+        if let Some(line) = f.guard {
+            let fail = self.fault(line, "limite de recursão");
+            self.line(format!(
+                "cmp r14,{}\njae {fail}\ninc r14",
+                crate::hir::RECURSION_LIMIT
+            ));
+        }
+        for r in 0..f.params {
+            self.line(format!("mov rax,[rbp+{}]\nmov {},rax", 16 + 8 * r, slot(r)));
+        }
+        let pc_label = |pc| format!(".Lpc{id}_{pc}");
+        for (pc, inst) in f.code.iter().enumerate() {
+            let line = inst.line;
+            self.line(format!("{}:", pc_label(pc)));
+            let dest = match &inst.op {
+                Op::Const(d, v) => {
+                    match v {
+                        Value::Int(n) => self.line(format!("mov rax,{n}")),
+                        Value::Bool(b) => self.line(format!("mov eax,{}", u8::from(*b))),
+                        Value::Text(s) => {
+                            let n = self.string(s);
+                            self.line(format!("lea rax,[rip+.Ls{n}]"));
+                        }
+                        _ => return Err("constante x64 inválida".into()),
+                    }
+                    d
+                }
+                Op::Copy(d, s) | Op::Not(d, s) => {
+                    self.line(format!("mov rax,{}", slot(*s)));
+                    if matches!(inst.op, Op::Not(..)) {
+                        self.line("xor eax,1");
+                    }
+                    d
+                }
+                Op::Binary(d, op, a, b) => {
+                    self.line(format!("mov rax,{}\nmov rcx,{}", slot(*a), slot(*b)));
+                    self.binary(op, f.types[*a], line)?;
+                    d
+                }
+                Op::Arg(d, i, fallback) => {
+                    let neg = self.fault(line, "índice de argumento negativo");
+                    let invalid = self.fault(line, "argumento inválido para i32");
+                    self.line(format!(
+                        "mov rax,{}\ntest rax,rax\njs {neg}\nmov rdx,{}\ncall .Larg\njc {invalid}",
+                        slot(*i),
+                        slot(*fallback)
+                    ));
+                    d
+                }
+                Op::Length(d, s, chars) => {
+                    self.line(format!("mov rsi,{}\nmov rax,[rsi-8]", slot(*s)));
+                    if *chars {
+                        self.line("mov rcx,rax\nxor eax,eax\n1:\ntest rcx,rcx\njz 2f\nmov dl,[rsi]\ninc rsi\nand dl,192\ncmp dl,128\nsetne dl\nmovzx edx,dl\nadd rax,rdx\ndec rcx\njmp 1b\n2:");
+                    }
+                    d
+                }
+                Op::Call(d, target, args) => {
+                    for &r in args.iter().rev() {
+                        self.line(format!("push {}", slot(r)));
+                    }
+                    self.line(format!("call f{target}\nadd rsp,{}", args.len() * 8));
+                    d
+                }
+                Op::Branch(r, when, target) => {
+                    self.line(format!(
+                        "cmp {},0\n{} {}",
+                        slot(*r),
+                        if *when { "jne" } else { "je" },
+                        pc_label(*target)
+                    ));
+                    continue;
+                }
+                Op::Jump(target) => {
+                    self.line(format!("jmp {}", pc_label(*target)));
+                    continue;
+                }
+                Op::Assert(r) => {
+                    let fail = self.fault(line, "assert falhou");
+                    self.line(format!("cmp {},0\nje {fail}", slot(*r)));
+                    continue;
+                }
+                Op::Out(args, nl) => {
+                    for (i, &r) in args.iter().enumerate() {
+                        if *nl && i > 0 {
+                            self.literal(" ");
+                        }
+                        self.line(format!("mov rax,{}", slot(r)));
+                        match f.types[r] {
+                            Ty::Bool => {
+                                self.line("test eax,eax\njz 1f");
+                                self.literal("true");
+                                self.line("jmp 2f\n1:");
+                                self.literal("false");
+                                self.line("2:");
+                            }
+                            Ty::Text => self.line("mov rsi,rax\nmov rdx,[rax-8]\ncall .Lstdout"),
+                            Ty::I32 | Ty::I64 => self.line("call .Ldecimal"),
+                            _ => return Err("saída x64 inválida".into()),
+                        }
+                    }
+                    if *nl {
+                        self.literal("\n");
+                    }
+                    continue;
+                }
+                Op::Ret(r) => {
+                    if let Some(r) = r {
+                        self.line(format!("mov rax,{}", slot(*r)));
+                    } else {
+                        self.line("xor eax,eax");
+                    }
+                    if f.guard.is_some() {
+                        self.line("dec r14");
+                    }
+                    self.line("leave\nret");
+                    continue;
+                }
+                Op::Unreachable => {
+                    self.line("ud2");
+                    continue;
+                }
+                _ => return Err(format!("operação fora do backend x64 na linha {line}")),
+            };
+            self.line(format!("mov {},rax", slot(*dest)));
+        }
+        Ok(())
+    }
+}
+impl Image {
+    pub fn linux_x64(&self) -> Result<String, String> {
+        let mut asm = Asm::default();
+        asm.line(include_str!("linux64.s"));
+        asm.line(format!(".set bf_main,f{}", self.main));
+        for (&id, f) in &self.functions {
+            asm.function(id, f)?;
+        }
+        for id in asm.faults {
+            writeln!(asm.code,".Lfail{id}:\nlea rsi,[rip+.Ls{id}]\nmov rdx,[rsi-8]\nmov edi,2\ncall .Lwrite\njmp .Lfatal").unwrap();
+        }
+        asm.code.push_str(".section .rodata\n");
+        for (s, id) in asm.pool {
+            writeln!(asm.code, ".balign 8\n.quad {}\n.Ls{id}:", s.len()).unwrap();
+            for chunk in s.as_bytes().chunks(32) {
+                asm.code.push_str(".byte ");
+                for b in chunk {
+                    write!(asm.code, "{b},").unwrap();
+                }
+                asm.code.pop();
+                asm.code.push('\n');
+            }
+            asm.code.push_str(".byte 0\n");
+        }
+        Ok(asm.code)
+    }
+}

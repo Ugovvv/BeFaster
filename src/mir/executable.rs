@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, rc::Rc};
 mod machine;
 mod smt;
 mod verify;
+mod x64;
 pub use machine::{Failure, Report};
 
 type Reg = usize;

@@ -1,6 +1,7 @@
 """Generate typed expression trees, mutate one argument type, shrink by failure identity."""
 from collections import Counter
 from pathlib import Path
+import platform
 import argparse
 import json
 import random
@@ -107,7 +108,10 @@ def inspect(bf, cwd, tree, bits, invalid):
     code, out, _ = invoke("fold", ["validate", "--range", "0", "0"])
     if code or json.loads(out)["status"] != "equivalent_on_range":
         return ("fold", code), logs
-    for mode, args in [("mir", ["interpret"]), ("debug", ["run"]), ("release", ["run", "--release"])]:
+    modes = [("mir", ["interpret"]), ("debug", ["run"]), ("release", ["run", "--release"])]
+    if platform.system() == "Linux" and platform.machine() == "x86_64":
+        modes += [("x64", ["run", "--x64"]), ("x64-release", ["run", "--x64", "--release"])]
+    for mode, args in modes:
         actual = invoke(mode, args)
         if actual != expected:
             logs["expected"] = expected

@@ -4,6 +4,7 @@ mod selection;
 #[cfg(target_os = "linux")]
 mod units;
 mod validate;
+mod x64;
 use bfster::{analyze_traced, backend, diagnostic, fold};
 use std::{
     env, fs,
@@ -21,11 +22,11 @@ const HELP: &str = "bfster — BeFaster
   bfster std [MÓDULO]
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
   bfster check [ARQUIVO.bfster] [--no-files] [--json] [--timings]
-  bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units] [--timings]
+  bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units | --x64 | --emit-asm] [--timings]
   bfster smt [ARQUIVO.bfster]
   bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM]
   bfster interpret [ARQUIVO.bfster] [--stats] [-- ARG...]
-  bfster run [ARQUIVO.bfster] [--release] [--stats] [-- ARG...]
+  bfster run [ARQUIVO.bfster] [--release] [--x64] [--stats] [-- ARG...]
   bfster bench [ARQUIVO.bfster] [--runs N] [--goal-ms MS] [--expect LINHA] [--json] [-- ARG...]
   bfster fmt [ARQUIVO.bfster] [--check]
   bfster test [DIRETÓRIO|ARQUIVO.bfster] [--release] [--affected | --audit-selection]
@@ -64,6 +65,8 @@ struct Options {
     json: bool,
     timings: bool,
     units: bool,
+    x64: bool,
+    assembly: bool,
     verify: bool,
     args: Vec<String>,
     bench: bench::Options,
@@ -115,6 +118,11 @@ fn cli() -> Result<u8> {
                 } else {
                     selection::Mode::Audit
                 });
+            }
+            "--x64" if matches!(cmd, "build" | "run") => options.x64 = true,
+            "--emit-asm" if cmd == "build" => {
+                options.x64 = true;
+                options.assembly = true;
             }
             "--units" if cmd == "build" => options.units = true,
             "--incremental" if cmd == "build" => options.incremental = true,
@@ -331,6 +339,18 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         }
         return Ok(0);
     }
+    if options.x64
+        && (options.incremental
+            || options.units
+            || emit
+            || options.stats
+            || (options.assembly && output.is_some())
+            || (!options.assembly && !cfg!(all(target_arch = "x86_64", target_os = "linux"))))
+    {
+        return Err(
+            "use --x64 em Linux x86-64 sem cache, --emit-c ou --stats, ou --emit-asm sem -o".into(),
+        );
+    }
     if options.units && (options.incremental || emit || !release || !cfg!(target_os = "linux")) {
         return Err("--units requer Linux e build --release sem --incremental ou --emit-c".into());
     }
@@ -492,6 +512,9 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         for f in &mut program.functions {
             fold::optimize(&mut f.body)
         }
+    }
+    if options.x64 {
+        return x64::build(&program, &src, &path, options, &mut trace);
     }
     trace.enter("emit");
     #[cfg(target_os = "linux")]
