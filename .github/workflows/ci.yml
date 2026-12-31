@@ -23,6 +23,7 @@ jobs:
       - run: python3 tests/parser_diff.py
       - run: python3 tests/mir_controls.py --corpus
       - run: python3 tests/direct_corpus.py
+      - run: python3 tests/selection_project.py
       - run: python3 tests/typed_cases.py target/release/bfster --pairs 128
       - run: python3 tests/robustness.py target/release/bfster
       - run: bash tests/depth.sh

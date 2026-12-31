@@ -47,9 +47,9 @@ fn inspect(paths: &[PathBuf], options: &Options) -> Option<Keys> {
                 bfster::fold::optimize(&mut f.body);
             }
         }
-        let generated = bfster::backend::emit(&p, &src, options.release);
+        let generated = bfster::backend::selection_product(&p, &src, options.release);
         let product = format!("{}:{}{}", src.len(), src, generated);
-        let snap = Snapshot::new(path, &product, options.release, &["test-product-v2", gc]).ok()?;
+        let snap = Snapshot::new(path, &product, options.release, &["test-product-v3", gc]).ok()?;
         keys.insert(path.to_str()?.to_owned(), snap.fingerprint());
     }
     Some(keys)
@@ -102,7 +102,7 @@ impl Plan {
             _ => false,
         };
         let decision = match (unchanged, self.mode) {
-            (true, Mode::Affected) => "pulado, teste e C alcançável idênticos",
+            (true, Mode::Affected) => "pulado, teste e produto normalizado idênticos",
             (true, Mode::Audit) => "auditoria, seria pulado",
             (false, _) if self.old.is_some() => {
                 "selecionado, teste, dependência ou configuração mudou"
