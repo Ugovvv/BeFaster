@@ -133,7 +133,9 @@ fn run() -> Result<u8> {
     };
     let version = match mode {
         5 => rollback.trim(),
-        2 => env!("CARGO_PKG_VERSION"),
+        2 if catalog.contains_key(env!("CARGO_PKG_VERSION")) => env!("CARGO_PKG_VERSION"),
+        // Development builds can precede the distribution of the new catalog.
+        2 => "0.1.4-beta3",
         3 => args[1].as_str(),
         4 if current.trim().is_empty() => return Err("execute bfup install primeiro".into()),
         4 => current.trim(),
