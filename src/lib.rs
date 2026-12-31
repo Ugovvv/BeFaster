@@ -60,7 +60,7 @@ fn analyze_request(
     let mut ast = parser::parse_with_cache(tokens, cache.as_deref_mut(), std::path::Path::new(""))?;
     trace.enter("modules");
     let offset = source.len() + 1 + parser::STD.iter().map(|(_, s)| s.len() + 1).sum::<usize>();
-    let files = modules::load(&mut ast, dir, offset, cache)?;
+    let mut files = modules::load(&mut ast, dir, offset, cache)?;
     // Nested generic calls can share their original source position in
     // several specializations. Keep emitted function IDs globally unique.
     let mut ids = std::collections::HashSet::new();
@@ -96,20 +96,48 @@ fn analyze_request(
     }
     trace.enter("locations");
     trace.count("reachable", program.reachable.len());
-    for f in &program.functions {
-        if let Some((span, _, path, src)) =
-            files.iter().find(|(span, ..)| span.contains(&f.name.pos))
-        {
-            let prefix = &src[..f.name.pos - span.start];
-            program.external.insert(
-                f.name.pos,
-                hir::Definition {
-                    path: path.clone(),
-                    line: prefix.bytes().filter(|b| *b == b'\n').count(),
-                    column: prefix.rsplit('\n').next().unwrap().encode_utf16().count(),
-                    len: f.name.text.rsplit("::").next().unwrap().len(),
-                },
-            );
+    // Imports are completed in postorder, specializations can reorder names.
+    // Walk the two sorted sets once, without rescanning every source prefix.
+    if !files.is_empty() {
+        files.sort_unstable_by_key(|(span, ..)| span.start);
+        let mut names: Vec<_> = program
+            .functions
+            .iter()
+            .map(|f| &f.name)
+            .filter(|t| t.pos >= offset)
+            .collect();
+        names.sort_unstable_by_key(|t| t.pos);
+        let mut names = names.into_iter().peekable();
+        for (span, _, path, src) in files {
+            let (mut start, mut line, mut column) = (0, 0, 0);
+            while let Some(&name) = names.peek() {
+                if name.pos >= span.end {
+                    break;
+                }
+                names.next();
+                if name.pos < span.start {
+                    continue;
+                }
+                let end = name.pos - span.start;
+                for ch in src[start..end].chars() {
+                    if ch == '\n' {
+                        line += 1;
+                        column = 0;
+                    } else {
+                        column += ch.len_utf16();
+                    }
+                }
+                start = end;
+                program.external.insert(
+                    name.pos,
+                    hir::Definition {
+                        path: path.clone(),
+                        line,
+                        column,
+                        len: name.text.rsplit("::").next().unwrap().len(),
+                    },
+                );
+            }
         }
     }
     program.symbols.retain(|s| s.token.pos < source.len());
