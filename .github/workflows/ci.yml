@@ -19,6 +19,7 @@ jobs:
       - run: cargo test --locked --no-default-features --test parser_contract --test round_front
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo build --release --locked
+      - run: python3 scripts/seed_direct.py
       - run: python3 tests/parser_diff.py
       - run: python3 tests/mir_controls.py --corpus
       - run: python3 tests/typed_cases.py target/release/bfster --pairs 128
@@ -47,6 +48,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo build --release --locked --bin bfster
+      - run: cargo test --locked --test parser_contract --test round_front
+      - run: cargo test --locked --no-default-features --test parser_contract --test round_front
       - run: CC=clang bash scripts/selfhost.sh --from-c
       - run: bash tests/depth.sh
       - run: target/release/bfster run tests/patterns.bfster --release
@@ -70,6 +73,8 @@ jobs:
         run: |
           set -eu
           cargo build --release --locked --bin bfster
+          cargo test --locked --test parser_contract --test round_front
+          cargo test --locked --no-default-features --test parser_contract --test round_front
           bash tests/depth.sh
           target/release/bfster run tests/patterns.bfster --release
           target/release/bfster run tests/tasks.bfster --release
