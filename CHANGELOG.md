@@ -1,6 +1,8 @@
 # Histórico
 
-## Em desenvolvimento para a 0.1.4-beta3
+## 0.1.4-beta3 — 2026-12-31
+
+- [Consolidação](BETA14_3_CLOSE.md) com símbolos independentes da posição no cache de objetos, seleção por produto normalizado, auditoria multipacote e distribuição local com rollback para a beta2.
 
 - [Revisão complementar](BETA14_3_REVIEW.md#revisão-complementar-de-3112) com sincronização incremental UTF-16, auditoria de pacotes e três repetições da meta de latência.
 

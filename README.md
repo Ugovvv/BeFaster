@@ -1,4 +1,4 @@
-# BeFaster 0.1.4-beta2
+# BeFaster 0.1.4-beta3
 
 Compilador nativo para Linux x86-64 e Windows x86-64 experimental. O frontend em BeFaster e Rust analisa cada arquivo `.bfster`, verifica tipos e escopos e gera uma representação intermediária tipada. O backend emite C e chama GCC ou Clang para otimização, geração de código e linkedição. O executável roda sem o compilador BeFaster.
 
@@ -8,7 +8,9 @@ Veja o [relatório interativo de desempenho](benchmarks/REPORT.html) ou os [resu
 
 A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o compilador do sistema. Extraia o ZIP de seu sistema em `target/dist` e rode `./bfup install` ou `.\bfup.exe install`. O [guia da biblioteca](std/README.md) cobre 52 funções em dez módulos. Experimente [telemetria](examples/telemetry.bfster). As medições desta prévia estão no [estudo do GC](benchmarks/beta14_gc/README.md) e a migração gradual para BeFaster em [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Desenvolvimento da 0.1.4-beta3
+## Prévia 0.1.4-beta3
+
+A [consolidação](BETA14_3_CLOSE.md) reúne os testes finais, os pacotes Linux e Windows e os resultados de edição por função.
 
 O LSP aceita lotes de edições UTF-16 e documentos completos. A [revisão complementar](BETA14_3_REVIEW.md#revisão-complementar-de-3112) cobre o editor, testes com pacotes e medições repetidas da edição de uma função.
 
@@ -212,7 +214,7 @@ Para empacotar e instalar a extensão localmente, use Node 22 e npm na raiz dest
 cd editors/vscode
 npm ci
 npm run package
-code --install-extension "$PWD/befaster-0.1.4-beta2.vsix" --force
+code --install-extension "$PWD/befaster-0.1.4-beta3.vsix" --force
 ```
 
 A extensão usa o emblema B com setas. Para configurar o ícone dos arquivos no Material Icon Theme, siga as [instruções do editor](editors/vscode/README.md).

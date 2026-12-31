@@ -2,9 +2,9 @@
 
 ## Série 0.1.4
 
-A prévia distribuída é a [0.1.4-beta2](BETA14_2.md). A [beta3 está em desenvolvimento](BETA14_3.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
+A prévia distribuída localmente é a [0.1.4-beta3](BETA14_3_CLOSE.md). A 0.1.3 é a última versão final. As próximas linhas são critérios de aceitação propostos, sujeitos ao que os testes revelarem.
 
-A [quinta rodada da beta3](BETA14_3_REVIEW.md) completou a cobertura histórica do MIR e reduziu o custo do cache de verificação. Antes de empacotar, medir o caminho padrão sob carga controlada, comparar seleção e execução integral em mais projetos e revisar as fronteiras do interpretador.
+A [quinta rodada da beta3](BETA14_3_REVIEW.md) completou a cobertura histórica do MIR e reduziu o custo do cache de verificação. A [consolidação](BETA14_3_CLOSE.md) mede deslocamentos de posição e audita a seleção em oito pacotes.
 
 | Versão | Prioridade | Evidência exigida |
 |---|---|---|

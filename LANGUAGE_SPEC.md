@@ -1,4 +1,4 @@
-# BeFaster 0.1.4-beta2 — gramática implementada
+# BeFaster 0.1.4-beta3 — gramática implementada
 
 Na [quarta rodada da beta3](BETA14_3_NEXT.md) o parser de corpos em BeFaster passa a ser o padrão do código-fonte. Os intervalos de contrato são opções de `bfster smt`. Não há palavras reservadas novas.
 

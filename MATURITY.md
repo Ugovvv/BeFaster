@@ -1,4 +1,4 @@
-# Maturidade da BeFaster · 0.1.4-beta3 em desenvolvimento
+# Maturidade da BeFaster · 0.1.4-beta3
 
 Esta é uma versão experimental. **Autocompilação parcial**, sem promessa de estabilidade de ABI ou uso geral em produção. As áreas abaixo agrupam os critérios recebidos. Um recurso só conta como implementado no alcance descrito pela especificação e pelos testes. A lista de recursos de [Peter Chapin](https://www.pchapin.org/VTSU/cis-3030/checklist.html) orienta a separação entre linguagem e ambiente. As [orientações do WG23, itens 49–55](https://www.open-std.org/jtc1/sc22/wg23/docs/ISO-IECJTC1-SC22-WG23_N0727-language-designer-advice-after-meeting-49-20170127.pdf#page=6) motivam os controles de fluxo estruturado, acesso a parâmetros, duração de referências, assinaturas e falhas. Esta revisão não é uma certificação ISO.
 
@@ -14,7 +14,9 @@ A [beta2](BETA14_2.md) cobre recuperação de E/S e texto, liberação seletiva 
 - **Equivalência.** Dos 625 programas confrontados com a beta1, 476 foram aceitos e 149 rejeitados por ambas. Houve comparação de saída em 313 execuções. A concordância de aceitação não estabelece equivalência de ASTs, mensagens e posições dos diagnósticos.
 - **Comparações externas.** A [pesquisa de Blood e Rattle](RESEARCH.md) reanalisa dados publicados pelos projetos. Não houve disputa direta com a BeFaster sob o mesmo protocolo.
 
-### Critérios da próxima prévia
+### Evidências da beta3
+
+Consulte a [consolidação](BETA14_3_CLOSE.md) para a invalidação de objetos, a auditoria com oito pacotes e os testes da distribuição.
 
 A [CI de fb81628](https://github.com/Ugovvv/BeFaster/actions/runs/53012044313) passou nos três sistemas. Na [revisão complementar](BETA14_3_REVIEW.md#revisão-complementar-de-3112), o p95 de edição ficou abaixo de 100 ms em três séries com objetos e no alvo direto, com ressalvas sob carga. Os diagnósticos de duas sessões do LSP coincidiram em 106 edições e a seleção foi auditada em um diamante de pacotes.
 

@@ -129,3 +129,7 @@ O conjunto local chegou a 186 testes na configuração padrão. O diferencial pa
 ## 31/12/2026 · 0.1.4-beta3, revisão complementar
 
 A CI da quinta rodada passou nos três sistemas. A [revisão complementar](BETA14_3_REVIEW.md#revisão-complementar-de-3112) registra 202 testes locais, auditoria de três pacotes, resultados da sincronização incremental e três repetições da medição de recompilação.
+
+## 31/12/2026 · consolidação da 0.1.4-beta3
+
+[Resultados e reprodução](BETA14_3_CLOSE.md). 203 testes na configuração padrão local. A revisão estabilizou nomes para objetos, auditou oito pacotes e produziu arquivos locais para Linux e Windows com histórico de versões. A verificação de integridade de ambos os ZIPs, o espelho HTTPS local, o rollback para a beta2 e o pacote Linux extraído passaram.
