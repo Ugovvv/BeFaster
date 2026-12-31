@@ -137,3 +137,41 @@ fn large_recursive_frames_stop_before_a_signal() {
             .contains("limite de pilha x64")
     );
 }
+
+#[test]
+fn packed_arrays_moves_and_slices() {
+    compare(include_str!("../examples/sort.bfster"), &[]);
+    compare(include_str!("../examples/merge_sort.bfster"), &["105"]);
+    compare(include_str!("../examples/sieve.bfster"), &["511"]);
+    compare(
+        include_str!("../examples/borrow_paths.bfster"),
+        &["24", "1"],
+    );
+    compare(
+        "fn main(){mut a:i64[]=[-5000000000;4];val b=&mut a[1..3];b[1]+=2;val c=move a;@::out(c[2])}",
+        &[],
+    );
+    compare(
+        "fn main(){val a:i32[]=[];val x=&a[0..0];@::out(@::count(x))}",
+        &[],
+    );
+}
+#[test]
+fn direct_checks_precede_rhs_and_propagate_errors() {
+    for program in [
+        "fn side():i32{@::out(99);ret 1} fn main(){mut a=[0];a[-1]=side()}",
+        "fn main(){val a=[1];val b=&a[0..2];@::out(@::count(b))}",
+        "fn main(){val a=[1];val b=&a[-1..0];@::out(@::count(b))}",
+        "fn main(){val a=[true;-1];@::out(a[0])}",
+        "fn main(){mut a=[2147483647];a[0]+=1}",
+    ] {
+        compare(program, &[]);
+    }
+}
+#[test]
+fn owned_text_is_copied_and_moved_through_loop_exits() {
+    compare(
+        r#"fn main(){for i in 0..100{val s=String("olá");val c=clone(s);val t=move c;if i<99{cont};@::out(t,@::chars(t),s==t)}}"#,
+        &[],
+    );
+}

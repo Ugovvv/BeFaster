@@ -129,3 +129,19 @@ _start:
 1:
     test eax,eax
     ret
+
+# Anonymous storage for arrays and owned text. Input length in rsi.
+# Return zero for an empty array. The sign flag distinguishes mmap errors.
+.Lmap:
+    xor eax,eax
+    test rsi,rsi
+    jz 1f
+    mov eax,9
+    xor edi,edi
+    mov edx,3
+    mov r10d,34
+    mov r8,-1
+    xor r9d,r9d
+    syscall
+    test rax,rax
+1:  ret

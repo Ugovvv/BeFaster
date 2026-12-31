@@ -13,6 +13,28 @@ struct Asm {
 fn slot(r: Reg) -> String {
     format!("QWORD PTR [rbp-{}]", (r + 1) * 8)
 }
+struct Element {
+    width: usize,
+    part: &'static str,
+    suffix: &'static str,
+    load: &'static str,
+}
+impl Element {
+    fn of(t: Ty) -> Result<Self, String> {
+        let (width, part, suffix, load) = match t {
+            Ty::Buffer(Elem::I32) => (4, "eax", "d", "movsxd rax,DWORD PTR"),
+            Ty::Buffer(Elem::I64) => (8, "rax", "q", "mov rax,QWORD PTR"),
+            Ty::Buffer(Elem::Bool) => (1, "al", "b", "movzx eax,BYTE PTR"),
+            _ => return Err("elemento x64 incompatível".into()),
+        };
+        Ok(Self {
+            width,
+            part,
+            suffix,
+            load,
+        })
+    }
+}
 impl Asm {
     fn line(&mut self, s: impl AsRef<str>) {
         self.code.push_str(s.as_ref());
@@ -86,17 +108,35 @@ impl Asm {
     }
     fn function(&mut self, id: Id, f: &Function) -> Result<(), String> {
         if f.types.len() > 65536
-            || f.types
-                .iter()
-                .any(|t| !matches!(t, Ty::I32 | Ty::I64 | Ty::Bool | Ty::Unit | Ty::Text))
+            || f.types.iter().any(|t| {
+                !matches!(
+                    t,
+                    Ty::I32
+                        | Ty::I64
+                        | Ty::Bool
+                        | Ty::Unit
+                        | Ty::Text
+                        | Ty::Ref(Elem::I32 | Elem::I64 | Elem::Bool)
+                        | Ty::Buffer(Elem::I32 | Elem::I64 | Elem::Bool)
+                )
+            })
         {
             return Err(format!("tipo ou quadro fora do backend x64 em f{id}"));
         }
+        // A descriptor (pointer,length) is frame-local. Copying views
+        // aliases the backing store, only owner cleanup issues munmap.
+        let count = f
+            .code
+            .iter()
+            .filter(|inst| matches!(inst.op, Op::Array(..) | Op::Slice(..)))
+            .count();
+        let frame = f.types.len() * 8 + count * 16;
+        let mut descriptors = (1..=count).map(|n| f.types.len() * 8 + n * 16);
         let row = f.guard.unwrap_or(f.code[0].line);
         let stack = self.fault(row, "limite de pilha x64");
         self.line(format!(
             "f{id}:\npush rbp\nmov rbp,rsp\nlea rax,[rsp-{}]\ncmp rax,r13\njb {stack}\nmov rsp,rax",
-            8 * f.types.len()
+            frame
         ));
         if let Some(line) = f.guard {
             let fail = self.fault(line, "limite de recursão");
@@ -131,6 +171,111 @@ impl Asm {
                         self.line("xor eax,1");
                     }
                     d
+                }
+                Op::Address(d, base, path) if path.is_empty() => {
+                    self.line(format!("lea rax,[rbp-{}]", 8 * (base + 1)));
+                    d
+                }
+                Op::Load(d, ptr) => {
+                    self.line(format!("mov rcx,{}\nmov rax,[rcx]", slot(*ptr)));
+                    d
+                }
+                Op::StoreRef(ptr, value) => {
+                    self.line(format!(
+                        "mov rcx,{}\nmov rax,{}\nmov [rcx],rax",
+                        slot(*ptr),
+                        slot(*value)
+                    ));
+                    continue;
+                }
+                Op::Move(d, s) => {
+                    self.line(format!("mov rax,{}\nmov {},0", slot(*s), slot(*s)));
+                    d
+                }
+                Op::Acquire(d, s) => {
+                    let oom = self.fault(line, "memória insuficiente");
+                    self.line(format!("mov rax,{}\nmov rsi,[rax-8]\nadd rsi,9\ncall .Lmap\njs {oom}\nmov rdi,rax\nmov rcx,rsi\nmov rsi,{}\nsub rsi,8\nrep movsb\nadd rax,8",slot(*s),slot(*s)));
+                    d
+                }
+                Op::Array(d, args, repeat) => {
+                    let spec = Element::of(f.types[*d])?;
+                    let w = spec.width;
+                    let neg = self.fault(line, "tamanho de array inválido");
+                    let oom = self.fault(line, "memória insuficiente");
+                    let desc = descriptors.next().unwrap();
+                    if let Some(n) = repeat {
+                        self.line(format!("mov rsi,{}\ntest rsi,rsi\njs {neg}", slot(*n)));
+                    } else {
+                        self.line(format!("mov rsi,{}", args.len()));
+                    }
+                    self.line(format!("lea rbx,[rbp-{desc}]\nmov [rbx+8],rsi\nimul rsi,{w}\ncall .Lmap\njs {oom}\nmov [rbx],rax\nmov rdi,rax"));
+                    if repeat.is_some() {
+                        self.line(format!(
+                            "mov rax,{}\nmov rcx,[rbx+8]\nrep stos{}",
+                            slot(args[0]),
+                            spec.suffix
+                        ));
+                    } else {
+                        for (i, r) in args.iter().enumerate() {
+                            self.line(format!(
+                                "mov rax,{}\nmov [rdi+{}],{}",
+                                slot(*r),
+                                i * w,
+                                spec.part
+                            ));
+                        }
+                    }
+                    self.line("mov rax,rbx");
+                    d
+                }
+                Op::Count(d, s, _) => {
+                    // Vector mutation opcodes are rejected by this backend.
+                    self.line(format!("mov rax,{}\nmov rax,[rax+8]", slot(*s)));
+                    d
+                }
+                Op::Slice(d, s, lo, hi) => {
+                    let w = Element::of(f.types[*d])?.width;
+                    let fail = self.fault(line, "fatia fora dos limites");
+                    let desc = descriptors.next().unwrap();
+                    self.line(format!("mov rbx,{}\nmov rcx,{}\nmov rdx,{}\ncmp rcx,rdx\nja {fail}\ncmp rdx,[rbx+8]\nja {fail}\nsub rdx,rcx\nmov rbx,[rbx]\nlea rcx,[rbx+rcx*{w}]\nlea rax,[rbp-{desc}]\nmov [rax],rcx\nmov [rax+8],rdx",slot(*s),slot(*lo),slot(*hi)));
+                    d
+                }
+                Op::Index(d, s, i) | Op::Write(s, i, d) => {
+                    let spec = Element::of(f.types[*s])?;
+                    let fail = self.fault(line, "índice fora dos limites");
+                    self.line(format!(
+                        "mov rbx,{}\nmov rcx,{}\ncmp rcx,[rbx+8]\njae {fail}\nmov rbx,[rbx]",
+                        slot(*s),
+                        slot(*i)
+                    ));
+                    if matches!(inst.op, Op::Write(..)) {
+                        self.line(format!(
+                            "mov rax,{}\nmov [rbx+rcx*{}],{}",
+                            slot(*d),
+                            spec.width,
+                            spec.part
+                        ));
+                        continue;
+                    }
+                    self.line(format!("{} [rbx+rcx*{}]", spec.load, spec.width));
+                    d
+                }
+                Op::DropIfLive(r) => {
+                    self.line(format!(
+                        "mov rax,{}\ntest rax,rax\njz 1f\nmov {},0",
+                        slot(*r),
+                        slot(*r)
+                    ));
+                    if f.types[*r] == Ty::Text {
+                        self.line("lea rdi,[rax-8]\nmov rsi,[rdi]\nadd rsi,9");
+                    } else {
+                        let w = Element::of(f.types[*r])?.width;
+                        self.line(format!(
+                            "mov rdi,[rax]\nmov rsi,[rax+8]\ntest rsi,rsi\njz 1f\nimul rsi,{w}"
+                        ));
+                    }
+                    self.line("mov eax,11\nsyscall\ntest rax,rax\njs .Lfatal\n1:");
+                    continue;
                 }
                 Op::Binary(d, op, a, b) => {
                     self.line(format!("mov rax,{}\nmov rcx,{}", slot(*a), slot(*b)));
