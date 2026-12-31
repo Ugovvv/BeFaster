@@ -25,7 +25,57 @@ impl From<std::io::Error> for Failure {
 }
 use Failure::*;
 
+// Parse in base ten without delegating to the C implementation. The first
+// invalid byte or overflowing prefix determines the recoverable error.
+fn parse_decimal(text: &str) -> Result<i32, i32> {
+    let negative = text.starts_with('-');
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if digits.is_empty() {
+        return Err(1);
+    }
+    let mut value = 0i32;
+    for byte in digits.bytes() {
+        if !byte.is_ascii_digit() {
+            return Err(1);
+        }
+        let digit = i32::from(byte - b'0');
+        value = value
+            .checked_mul(10)
+            .and_then(|n| {
+                if negative {
+                    n.checked_sub(digit)
+                } else {
+                    n.checked_add(digit)
+                }
+            })
+            .ok_or(2)?;
+    }
+    Ok(value)
+}
+
 impl Value {
+    fn text(&self) -> Result<&str, Failure> {
+        if let Self::Text(s) = self {
+            Ok(s)
+        } else {
+            Err(Invalid("texto esperado"))
+        }
+    }
+    fn project(&self, path: &[usize]) -> Result<Value, Failure> {
+        let mut current = self;
+        for (n, &i) in path.iter().enumerate() {
+            current = match current {
+                Value::Record(fields) => fields.get(i).ok_or(Invalid("campo inexistente"))?,
+                Value::Variant(tag, _) if i == 0 && n + 1 == path.len() => {
+                    return Ok(Value::Int(*tag as i64));
+                }
+                Value::Variant(tag, v) if i == *tag + 1 && **v != Value::Unit => v,
+                _ => return Err(Invalid("campo inativo")),
+            };
+        }
+        Ok(current.clone())
+    }
+
     fn int(&self) -> Result<i64, Failure> {
         match self {
             Self::Int(n) => Ok(*n),
@@ -114,6 +164,33 @@ impl Image {
             let sizes = &mut frame.sizes;
             match op {
                 Op::Const(d, x) => v[*d] = x.clone(),
+                Op::Pack(d, args) => {
+                    v[*d] = Value::Record(args.iter().map(|&i| v[i].clone()).collect())
+                }
+                Op::Variant(d, tag, r) => {
+                    v[*d] = Value::Variant(*tag, Rc::new(r.map_or(Value::Unit, |i| v[i].clone())))
+                }
+                Op::Field(d, s, path) => v[*d] = v[*s].project(path)?,
+                Op::ParseInt(d, s) => {
+                    let (tag, n) = match parse_decimal(v[*s].text()?) {
+                        Ok(n) => (0, n),
+                        Err(code) => (1, code),
+                    };
+                    v[*d] = Value::Variant(tag, Rc::new(Value::Int(n.into())));
+                }
+                Op::Length(d, s, chars) => {
+                    let text = v[*s].text()?;
+                    let n = if *chars {
+                        text.chars().count()
+                    } else {
+                        text.len()
+                    };
+                    v[*d] = Value::Int(
+                        i32::try_from(n)
+                            .map_err(|_| Trap(*line, "texto longo demais"))?
+                            .into(),
+                    );
+                }
                 Op::Copy(d, s) => v[*d] = v[*s].clone(),
                 Op::Not(d, s) => v[*d] = Value::Bool(!v[*s].boolean()?),
                 Op::Binary(d, op, a, b) => {
@@ -183,7 +260,7 @@ impl Image {
                             Value::Int(n) => write!(out, "{n}")?,
                             Value::Bool(b) => write!(out, "{b}")?,
                             Value::Text(s) => out.write_all(s.as_bytes())?,
-                            Value::Unit => return Err(Invalid("saída sem valor")),
+                            _ => return Err(Invalid("saída sem valor")),
                         }
                     }
                     if *nl {

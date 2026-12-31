@@ -15,11 +15,13 @@ enum Ty {
     I64,
     Bool,
     Text,
+    Record(usize),
     Unit,
 }
 fn ty(t: Type) -> Result<Ty, String> {
     Ok(match t {
-        Type::I32 => Ty::I32,
+        Type::I32 | Type::Tag(_) => Ty::I32,
+        Type::Record(i, false) => Ty::Record(i),
         Type::I64 => Ty::I64,
         Type::Bool => Ty::Bool,
         Type::Str | Type::Borrow | Type::Owned => Ty::Text,
@@ -33,6 +35,8 @@ enum Value {
     Int(i64),
     Bool(bool),
     Text(Rc<str>),
+    Record(Rc<[Value]>),
+    Variant(usize, Rc<Value>),
     Unit,
 }
 
@@ -40,6 +44,11 @@ enum Value {
 enum Op {
     Const(Reg, Value),
     Copy(Reg, Reg),
+    Pack(Reg, Vec<Reg>),
+    Variant(Reg, usize, Option<Reg>),
+    Field(Reg, Reg, Vec<usize>),
+    ParseInt(Reg, Reg),
+    Length(Reg, Reg, bool),
     Binary(Reg, String, Reg, Reg),
     Not(Reg, Reg),
     Arg(Reg, Reg, Reg),
@@ -68,7 +77,13 @@ struct Function {
     code: Vec<Inst>,
 }
 #[derive(Debug)]
+struct Layout {
+    tagged: bool,
+    fields: Vec<Option<Ty>>,
+}
+#[derive(Debug)]
 pub struct Image {
+    layouts: Vec<Layout>,
     main: Id,
     functions: BTreeMap<Id, Function>,
 }
@@ -140,7 +155,16 @@ fn build(program: &Program, source: &str) -> Result<Image, String> {
         );
         functions.insert(id, b.f);
     }
+    let layouts = program
+        .records
+        .iter()
+        .map(|record| Layout {
+            tagged: record.tagged,
+            fields: record.fields.iter().map(|(_, t)| ty(*t).ok()).collect(),
+        })
+        .collect();
     Ok(Image {
+        layouts,
         main: main.ok_or("main ausente")?,
         functions,
     })
@@ -186,6 +210,17 @@ impl Builder<'_> {
             Kind::Literal(Literal::Int(n)) => Op::Const(r, Value::Int(*n)),
             Kind::Literal(Literal::Bool(v)) => Op::Const(r, Value::Bool(*v)),
             Kind::Literal(Literal::Text(s)) => Op::Const(r, Value::Text(s.as_str().into())),
+            Kind::Record(items) => Op::Pack(r, self.args(items)?),
+            Kind::Field(id, path) => Op::Field(r, self.lookup(*id)?, path.clone()),
+            Kind::Variant(i, payload) => {
+                Op::Variant(r, *i, payload.as_ref().map(|v| self.expr(v)).transpose()?)
+            }
+            Kind::ParseInt(text) => Op::ParseInt(r, self.expr(text)?),
+            Kind::Builtin(name, items)
+                if matches!(*name, "text_bytes" | "text_chars") && items.len() == 1 =>
+            {
+                Op::Length(r, self.expr(&items[0])?, *name == "text_chars")
+            }
             Kind::Local(id) => Op::Copy(r, self.lookup(*id)?),
             Kind::Unary(op, x) if op == "!" => Op::Not(r, self.expr(x)?),
             Kind::Unary(op, x) if op == "-" => {
@@ -355,6 +390,11 @@ impl Image {
             .all(|i| match i.op {
                 Op::Const(..)
                 | Op::Copy(..)
+                | Op::Pack(..)
+                | Op::Variant(..)
+                | Op::Field(..)
+                | Op::Length(..)
+                | Op::ParseInt(..)
                 | Op::Binary(..)
                 | Op::Not(..)
                 | Op::Arg(..)

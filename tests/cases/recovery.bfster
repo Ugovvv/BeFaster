@@ -1,0 +1,17 @@
+struct Pair { a:i32, b:i32 }
+fn add(s:str):Result<i32,i32>{
+  val x=try @::parse_i32(s)
+  ret Result<i32,i32>::Ok(x+1)
+}
+fn show(s:str){
+  val result=add(s)
+  match result {Ok(v){@::out(v)} Err(e){@::out("error",e)}}
+}
+fn main(){
+  show("41");show("-2147483648");show("2147483648");show("+");show("9x")
+  val pair=Pair(3,5)
+  val choice=Option<i32>::Some(pair.b)
+  val nested=Result<Option<i32>,i32>::Ok(choice)
+  match nested{Ok(maybe){match maybe{Some(n){@::out(n)} None{assert(false)}}}Err(c){assert(false)}}
+  @::out(@::bytes("ç🙂"),@::chars("ç🙂"))
+}

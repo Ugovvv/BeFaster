@@ -11,6 +11,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 CASES = [
     # name, source, status, stdout, drops or expected diagnostic, optional argv
+    ("recovery", (ROOT / "tests/cases/recovery.bfster").read_text(encoding="utf-8"),
+     0, b"42\n-2147483647\nerror 2\nerror 1\nerror 1\n5\n6 2\n", 0),
     ("precedence", "fn main(){@::out(8-3-2*2)}", 0, b"1\n", 0),
     ("branch", "fn main(){if @::arg(0,0)>0{@::out(1/@::arg(0,0))}}", 0, b"", 0),
     ("loop", "fn main(){mut s=0;for i in 0..=5{if i%2==0{s+=i}};@::out(s)}", 0, b"6\n", 0),

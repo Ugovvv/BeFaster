@@ -19,6 +19,10 @@ impl Image {
         use Op::*;
         let mut heads = BTreeSet::from([0]);
         let t = |r: &Reg| f.types.get(*r).copied().ok_or("registrador ausente");
+        let layout = |ty| match ty {
+            Ty::Record(index) => self.layouts.get(index).ok_or("layout ausente"),
+            _ => Err("registro esperado"),
+        };
         if f.code.is_empty() || f.params > f.types.len() {
             return Err("entrada inválida".into());
         }
@@ -32,6 +36,40 @@ impl Image {
                     _ => false,
                 },
                 Copy(d, s) => t(d)? == t(s)?,
+                Pack(d, items) => {
+                    let rec = layout(t(d)?)?;
+                    !rec.tagged
+                        && rec.fields.len() == items.len()
+                        && items
+                            .iter()
+                            .zip(&rec.fields)
+                            .all(|(r, field)| t(r).is_ok_and(|ty| Some(ty) == *field))
+                }
+                Variant(d, i, value) => {
+                    let rec = layout(t(d)?)?;
+                    rec.tagged
+                        && *i < rec.fields.len().saturating_sub(1)
+                        && value
+                            .as_ref()
+                            .is_none_or(|r| t(r).is_ok_and(|ty| rec.fields[*i + 1] == Some(ty)))
+                }
+                Field(d, s, path) => {
+                    let mut ty = t(s)?;
+                    for &index in path {
+                        ty = layout(ty)?
+                            .fields
+                            .get(index)
+                            .copied()
+                            .flatten()
+                            .ok_or("campo inválido")?;
+                    }
+                    !path.is_empty() && ty == t(d)?
+                }
+                ParseInt(d, s) => {
+                    let rec = layout(t(d)?)?;
+                    t(s)? == Ty::Text && rec.tagged && rec.fields == [Some(Ty::I32); 3]
+                }
+                Length(d, s, _) => t(s)? == Ty::Text && t(d)? == Ty::I32,
                 Acquire(d, s) | Move(d, s) => t(d)? == Ty::Text && t(s)? == Ty::Text && s != d,
                 DropIfLive(r) => t(r)? == Ty::Text,
                 Not(d, s) => t(d)? == Ty::Bool && t(s)? == Ty::Bool,
@@ -57,7 +95,9 @@ impl Image {
                             .zip(&callee.types)
                             .all(|(r, ty)| t(r) == Ok(*ty))
                 }
-                Out(args, _) => args.iter().all(|r| matches!(t(r),Ok(ty) if ty!=Ty::Unit)),
+                Out(args, _) => args
+                    .iter()
+                    .all(|r| matches!(t(r), Ok(Ty::Text | Ty::I32 | Ty::I64 | Ty::Bool))),
                 Assert(r) => t(r)? == Ty::Bool,
                 Branch(r, _, dest) => {
                     heads.insert(*dest);
@@ -108,7 +148,18 @@ impl Image {
                 };
                 match &f.code.get(pc).ok_or("fim sem retorno")?.op {
                     Const(d, _) => ready[*d] = true,
-                    Copy(d, s) | Not(d, s) | Acquire(d, s) => {
+                    Variant(d, _, src) => {
+                        if let Some(r) = src {
+                            read(r)?;
+                        }
+                        ready[*d] = true;
+                    }
+                    Field(d, s, _)
+                    | ParseInt(d, s)
+                    | Length(d, s, _)
+                    | Copy(d, s)
+                    | Not(d, s)
+                    | Acquire(d, s) => {
                         read(s)?;
                         ready[*d] = true;
                     }
@@ -123,7 +174,7 @@ impl Image {
                         read(b)?;
                         ready[*d] = true;
                     }
-                    Call(d, _, args) => {
+                    Pack(d, args) | Call(d, _, args) => {
                         args.iter().try_for_each(read)?;
                         ready[*d] = true;
                     }
