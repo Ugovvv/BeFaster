@@ -95,7 +95,9 @@ pub(crate) fn lex_comments(
     if let Some(spans) = comments {
         let mut start = 0;
         for (end, next) in ranges
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| (pair[0] as usize, pair[1] as usize))
             .chain(std::iter::once((source.len(), source.len())))
         {
