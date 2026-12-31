@@ -1,3 +1,4 @@
+#![allow(unexpected_cfgs)] // The pinned beta2 predates the body-parser feature.
 // Copied only into the two disposable checkouts by tests/parser_diff.py.
 use bfster::{Result, lexer, parser};
 use serde_json::{Value, json};
@@ -10,24 +11,31 @@ fn failure(phase: &str, e: bfster::Error) -> Value {
 
 // Compare the same logical tree with the older nested representation.
 // This adapter runs only on the bounded differential corpus.
-#[cfg(feature="body-parser")]
+#[cfg(feature = "body-parser")]
 fn nested(block: &mut parser::Block) {
     use parser::Stmt::*;
     for stmt in block {
         match stmt {
-            Chain(arms,tail) => {
+            Chain(arms, tail) => {
                 nested(tail);
-                let mut no=std::mem::take(tail);
-                for (test,mut body) in std::mem::take(arms).into_iter().rev() {
+                let mut no = std::mem::take(tail);
+                for (test, mut body) in std::mem::take(arms).into_iter().rev() {
                     nested(&mut body);
-                    no=vec![If(test,body,no)];
+                    no = vec![If(test, body, no)];
                 }
-                *stmt=no.pop().unwrap();
+                *stmt = no.pop().unwrap();
             }
-            If(_,yes,no) => {nested(yes); nested(no);}
-            While(_,body) | For(_,_,_,_,body) => nested(body),
-            Match(_,arms) => for arm in arms {nested(&mut arm.body);},
-            _=>()
+            If(_, yes, no) => {
+                nested(yes);
+                nested(no);
+            }
+            While(_, body) | For(_, _, _, _, body) => nested(body),
+            Match(_, arms) => {
+                for arm in arms {
+                    nested(&mut arm.body);
+                }
+            }
+            _ => (),
         }
     }
 }
@@ -44,10 +52,12 @@ fn probe(source: &str) -> Value {
     let ast = match parser::parse(tokens) {
         Err(e) => return json!(["parser", specialized, failure("parser", e)]),
         Ok(unit) => {
-            #[cfg(feature="body-parser")]
+            #[cfg(feature = "body-parser")]
             let unit = {
-                let mut unit=unit;
-                for f in &mut unit.functions { nested(&mut f.body); }
+                let mut unit = unit;
+                for f in &mut unit.functions {
+                    nested(&mut f.body);
+                }
                 unit
             };
             let declarations = unit

@@ -638,75 +638,121 @@ impl Parser {
             return Err(self.cur().err("expressão longa demais"));
         }
         let token = self.cur().clone();
-        let lhs = if self.eat("(") {
-            let e = self.expr(0)?;
-            self.need(")")?;
-            e
+        #[cfg(feature = "body-parser")]
+        let action = self.step(&mut [8, 0, 0])?;
+        #[cfg(not(feature = "body-parser"))]
+        let action = if self.eat("(") {
+            31
         } else if self.eat("[") {
-            let (values, count) = self.sequence(true)?;
-            Expr {
-                token,
-                kind: Kind::Array(values, count),
-            }
+            32
         } else if self.eat("-")
             || self.eat("!")
             || self.eat("&")
             || self.eat("move")
             || self.eat("*")
         {
-            let mut token = token;
             if token.text == "&" && self.eat("mut") {
-                token.text = "&mut".into()
-            }
-            Expr {
-                token,
-                kind: Kind::Unary(Box::new(self.expr(7)?)),
+                34
+            } else {
+                33
             }
         } else if self.eat("@") {
             self.need("::")?;
-            let func = self.ident()?;
-            self.need("(")?;
-            let args = self.arguments()?;
-            Expr {
-                token: Token::new(token.pos, &format!("@::{}", func.text)),
-                kind: Kind::Call(args),
-            }
+            self.ident()?;
+            35
         } else if token.name()
-            || matches!(token.text.as_bytes().first(), Some(b'0'..=b'9' | b'"'))
             || self.at("true")
             || self.at("false")
+            || matches!(token.text.as_bytes().first(), Some(b'0'..=b'9' | b'"'))
         {
             self.take();
-            let mut token = token;
-            if token.name() && self.eat("::") {
-                let function = self.ident()?;
-                if !token.text.contains('<') && function.pos != token.pos + token.text.len() + 2 {
-                    return Err(function.err("use módulo::função sem espaços"));
-                }
-                token.text = format!("{}::{}", token.text, function.text);
-            } else if token.name() {
-                while self.eat(".") {
-                    token.text.push('.');
-                    token.text.push_str(&self.ident()?.text);
-                }
-            }
-            let kind = if token.name() && self.eat("(") {
-                Kind::Call(self.arguments()?)
-            } else if token.name() && self.eat("[") {
-                let start = Box::new(self.expr(0)?);
-                let kind = if self.eat("..") {
-                    Kind::Slice(start, Box::new(self.expr(0)?))
-                } else {
-                    Kind::Index(start)
-                };
-                self.need("]")?;
-                kind
-            } else {
-                Kind::Atom
-            };
-            Expr { token, kind }
+            36
         } else {
             return Err(token.err("esperava expressão"));
+        };
+        let lhs = match action {
+            31 => {
+                let e = self.expr(0)?;
+                self.need(")")?;
+                e
+            }
+            32 => {
+                let (values, count) = self.sequence(true)?;
+                Expr {
+                    token,
+                    kind: Kind::Array(values, count),
+                }
+            }
+            33 | 34 => {
+                let mut token = token;
+                if action == 34 {
+                    token.text = "&mut".into();
+                }
+                Expr {
+                    token,
+                    kind: Kind::Unary(Box::new(self.expr(7)?)),
+                }
+            }
+            35 => {
+                let func = self.tokens[self.i - 1].clone();
+                self.need("(")?;
+                let args = self.arguments()?;
+                Expr {
+                    token: Token::new(token.pos, &format!("@::{}", func.text)),
+                    kind: Kind::Call(args),
+                }
+            }
+            36 => {
+                let mut token = token;
+                if token.name() && self.eat("::") {
+                    let function = self.ident()?;
+                    if !token.text.contains('<') && function.pos != token.pos + token.text.len() + 2
+                    {
+                        return Err(function.err("use módulo::função sem espaços"));
+                    }
+                    token.text = format!("{}::{}", token.text, function.text);
+                } else if token.name() {
+                    while self.eat(".") {
+                        token.text.push('.');
+                        token.text.push_str(&self.ident()?.text);
+                    }
+                }
+                #[cfg(feature = "body-parser")]
+                let suffix = if token.name() {
+                    self.step(&mut [9, 0, 0])?
+                } else {
+                    39
+                };
+                #[cfg(not(feature = "body-parser"))]
+                let suffix = if token.name() && self.eat("(") {
+                    37
+                } else if token.name() && self.eat("[") {
+                    38
+                } else {
+                    39
+                };
+                let kind = match suffix {
+                    37 => Kind::Call(self.arguments()?),
+                    38 => {
+                        let start = Box::new(self.expr(0)?);
+                        #[cfg(feature = "body-parser")]
+                        let slice = self.step(&mut [10, 0, 0])? == 40;
+                        #[cfg(not(feature = "body-parser"))]
+                        let slice = self.eat("..");
+                        let kind = if slice {
+                            Kind::Slice(start, Box::new(self.expr(0)?))
+                        } else {
+                            Kind::Index(start)
+                        };
+                        self.need("]")?;
+                        kind
+                    }
+                    39 => Kind::Atom,
+                    _ => return Err(token.err("sufixo inválido")),
+                };
+                Expr { token, kind }
+            }
+            _ => return Err(token.err("expressão inválida")),
         };
 
         let mut values = vec![];

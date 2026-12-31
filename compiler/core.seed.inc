@@ -982,6 +982,55 @@ return 21;
 }
 return -39;
 }
+if(v_phase==8){
+seed_at(v_state,2)=1;
+if(v_a==4){
+return 31;
+}
+if(v_a==12){
+return 32;
+}
+if(v_a==11&&v_b==3){
+seed_at(v_state,2)=2;
+return 34;
+}
+if(v_a==44||v_a==11){
+return 33;
+}
+if(v_a==32){
+if(v_b!=33){
+return -33;
+}
+if(v_c!=1&&v_c!=2&&v_c!=34&&v_c!=35){
+return -45;
+}
+seed_at(v_state,2)=3;
+return 35;
+}
+if(v_a==1||v_a==2||v_a==34||v_a==35||v_a==45){
+return 36;
+}
+seed_at(v_state,2)=0;
+return -44;
+}
+if(v_phase==9){
+if(v_a==4){
+seed_at(v_state,2)=1;
+return 37;
+}
+if(v_a==12){
+seed_at(v_state,2)=1;
+return 38;
+}
+return 39;
+}
+if(v_phase==10){
+if(v_a==39){
+seed_at(v_state,2)=1;
+return 40;
+}
+return 41;
+}
 if(v_phase==6||v_phase==7){
 __auto_type v_close=5;
 if(v_phase==7){

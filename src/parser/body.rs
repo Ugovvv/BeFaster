@@ -26,6 +26,9 @@ fn code(t: &Token) -> i32 {
         "elif" => 41,
         "else" => 42,
         "<<" => 43,
+        "-" | "!" | "*" | "move" => 44,
+        "true" | "false" => 45,
+        _ if matches!(t.text.as_bytes().first(), Some(b'0'..=b'9' | b'"')) => 45,
         _ => headers::code(t),
     }
 }
@@ -79,6 +82,8 @@ impl Parser {
                 -10 => (0, "esperava fim da instrução"),
                 -31 => (2, "esperava 'in'"),
                 -33 => (1, "esperava '::'"),
+                -44 => (0, "esperava expressão"),
+                -45 => (2, "esperava identificador"),
                 -39 => (0, "esperava '..'"),
                 _ => (0, "estado inválido do parser"),
             };

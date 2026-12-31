@@ -756,7 +756,7 @@ fn binding(tokens: &i32[], allow_try: i32, plan: &mut i32[]): i32:
 // the next AST fragment from the host. The state belongs to a single block:
 // phase (0 open, 1 statement, 2 separator), if ordinal, consumed token count.
 // Phases 3/4/5 resume after an expression, a range start or an if body.
-// Codes 0..16 match declaration(), 20..43 are classified by parser/body.rs.
+// Codes 0..16 match declaration(), 20..45 are classified by parser/body.rs.
 fn body_step(a: i32, b: i32, c: i32, state: &mut i32[]): i32:
     val phase = state[0]
     state[2] = 0
@@ -780,6 +780,43 @@ fn body_step(a: i32, b: i32, c: i32, state: &mut i32[]): i32:
         if a == 40:
             ret 21
         ret -39
+    // Primary expression and unary prefix. Lookahead never advances on error.
+    if phase == 8:
+        state[2] = 1
+        if a == 4:
+            ret 31
+        if a == 12:
+            ret 32
+        if a == 11 && b == 3:
+            state[2] = 2
+            ret 34
+        if a == 44 || a == 11:
+            ret 33
+        if a == 32:
+            if b != 33:
+                ret -33
+            if c != 1 && c != 2 && c != 34 && c != 35:
+                ret -45
+            state[2] = 3
+            ret 35
+        if a == 1 || a == 2 || a == 34 || a == 35 || a == 45:
+            ret 36
+        state[2] = 0
+        ret -44
+    // Suffix of a possibly qualified name, then index or slice.
+    if phase == 9:
+        if a == 4:
+            state[2] = 1
+            ret 37
+        if a == 12:
+            state[2] = 1
+            ret 38
+        ret 39
+    if phase == 10:
+        if a == 39:
+            state[2] = 1
+            ret 40
+        ret 41
     // After a call argument (6) or array item (7). Only a single
     // array value may introduce repetition. Preserve the failing delimiter.
     if phase == 6 || phase == 7:
@@ -959,6 +996,14 @@ fn cycles(offset: &i32[], edge: &i32[], work: &mut i32[], mark: &mut i32[]): i32
     ret serial
 
 fn main():
+    mut prefix = [8, 0, 0]
+    assert(body_step(11, 3, 0, &mut prefix) == 34 && prefix[2] == 2)
+    assert(body_step(32, 33, 1, &mut prefix) == 35 && prefix[2] == 3)
+    assert(body_step(32, 33, 0, &mut prefix) == -45)
+    prefix[0] = 9
+    assert(body_step(12, 0, 0, &mut prefix) == 38)
+    prefix[0] = 10
+    assert(body_step(39, 0, 0, &mut prefix) == 40)
     mut items = [7, 1, 0]
     assert(body_step(10, 0, 0, &mut items) == 29)
     assert(body_step(9, 13, 0, &mut items) == 27 && items[2] == 2)
