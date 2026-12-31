@@ -22,7 +22,10 @@ pub fn load(
         project: dir,
         offset: start,
         files: vec![],
-        active: HashSet::new(),
+        active: vec![],
+        bindings: vec![],
+        paths: HashMap::new(),
+        depth: 0,
         names: HashMap::new(),
         std: ast
             .imports
@@ -44,8 +47,11 @@ struct Loader<'a> {
     project: Option<&'a Path>,
     offset: usize,
     files: Vec<Source>,
-    active: HashSet<PathBuf>,
-    names: HashMap<String, PathBuf>,
+    paths: HashMap<PathBuf, usize>,
+    names: HashMap<String, usize>,
+    active: Vec<i32>,
+    bindings: Vec<i32>,
+    depth: usize,
     std: HashSet<String>,
 }
 impl Loader<'_> {
@@ -57,7 +63,7 @@ impl Loader<'_> {
         dir: Option<&Path>,
         root: &Token,
     ) -> Result<()> {
-        if self.active.len() >= 64 {
+        if self.depth >= 64 {
             return Err(root.err("profundidade de módulos excedida"));
         }
         let (path, src) = if ns.text == "pkg" {
@@ -82,20 +88,29 @@ impl Loader<'_> {
             (path, src)
         };
         let path = path.canonicalize().map_err(|e| root.err(e.to_string()))?;
-        if self.active.contains(&path) {
-            return Err(root.err(format!("ciclo de módulos em {}", path.display())));
+        let p = *self.paths.entry(path.clone()).or_insert_with(|| {
+            self.active.push(0);
+            self.active.len() - 1
+        });
+        let sym = *self.names.entry(name.text.clone()).or_insert_with(|| {
+            self.bindings.push(-1);
+            self.bindings.len() - 1
+        });
+        let reserved = parser::STD.iter().any(|(k, _)| *k == name.text);
+        match crate::native::module_visit(
+            &mut self.active,
+            &mut self.bindings,
+            p,
+            sym,
+            if reserved { 2 } else { 0 },
+        ) {
+            -1 => return Err(root.err(format!("ciclo de módulos em {}", path.display()))),
+            -2 => return Err(root.err(format!("módulo ambíguo '{}'", name.text))),
+            -3 => return Err(root.err("nome reservado pela biblioteca padrão")),
+            0 => return Ok(()),
+            1 => self.depth += 1,
+            _ => unreachable!(),
         }
-        if let Some(previous) = self.names.get(&name.text) {
-            if previous != &path {
-                return Err(root.err(format!("módulo ambíguo '{}'", name.text)));
-            }
-            return Ok(());
-        }
-        if parser::STD.iter().any(|(k, _)| *k == name.text) {
-            return Err(root.err("nome reservado pela biblioteca padrão"));
-        }
-        self.names.insert(name.text.clone(), path.clone());
-        self.active.insert(path.clone());
         let start = self.offset;
         let wrap = |e: crate::Error| root.err(crate::diagnostic(&path.to_string_lossy(), &src, &e));
         let mut tokens = lexer::lex(&src).map_err(wrap)?;
@@ -134,7 +149,8 @@ impl Loader<'_> {
             ast.functions.push(f);
         }
         self.std.extend(added);
-        self.active.remove(&path);
+        crate::native::module_visit(&mut self.active, &mut self.bindings, p, sym, 1);
+        self.depth -= 1;
         self.files.push((start..end, root.clone(), path, src));
         Ok(())
     }

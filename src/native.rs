@@ -26,6 +26,9 @@ fn output(s: &mut [i32]) -> Array {
     }
 }
 unsafe extern "C" {
+    fn bfcore_ast_build(powers: Array, tree: Array) -> i32;
+    fn bfcore_module_visit(active: Array, bindings: Array, path: i32, name: i32, mode: i32) -> i32;
+    #[cfg(test)]
     fn bfcore_ast_links(post: Array, tree: Array, stack: Array) -> i32;
     fn bfcore_push_slot(slots: Array, position: i32, edit: i32) -> i32;
     fn bfcore_scope_step(heads: Array, rows: Array, op: i32, symbol: i32, base: i32) -> i32;
@@ -40,6 +43,7 @@ unsafe extern "C" {
     fn bfcore_binding(tokens: Array, allow_try: i32, plan: Array) -> i32;
     fn bfcore_declaration(tokens: Array, mode: i32, rows: Array) -> i32;
     fn bfcore_layout(tokens: Array, events: Array, stack: Array) -> i32;
+    #[cfg(test)]
     fn bfcore_postfix(powers: Array, out: Array) -> i32;
     fn bfcore_token_info(source: Array, spans: Array, info: Array) -> i32;
     fn bfcore_scan(src: Array, out: Array) -> i32;
@@ -90,6 +94,31 @@ pub(crate) fn layout(tokens: &[i32], events: &mut [i32], stack: &mut [i32]) -> i
     unsafe { bfcore_layout(array(tokens), output(events), output(stack)) }
 }
 pub(crate) fn reductions(powers: &[i32]) -> Vec<[i32; 3]> {
+    let mut tree = vec![[0; 3]; powers.len()];
+    let n = unsafe { bfcore_ast_build(array(powers), output(tree.as_flattened_mut())) };
+    assert_eq!(n as usize, powers.len() * 3);
+    tree
+}
+pub(crate) fn module_visit(
+    active: &mut [i32],
+    bindings: &mut [i32],
+    path: usize,
+    name: usize,
+    mode: i32,
+) -> i32 {
+    assert!(path < active.len() && name < bindings.len());
+    unsafe {
+        bfcore_module_visit(
+            output(active),
+            output(bindings),
+            path as i32,
+            name as i32,
+            mode,
+        )
+    }
+}
+#[cfg(test)]
+fn reference_reductions(powers: &[i32]) -> Vec<[i32; 3]> {
     let post = postfix(powers);
     let mut tree = vec![[0; 3]; powers.len()];
     let mut stack = vec![0; powers.len() + 1];
@@ -115,7 +144,8 @@ pub(crate) fn scope_step(
 ) -> i32 {
     unsafe { bfcore_scope_step(output(heads), output(rows), op, symbol as i32, base as i32) }
 }
-pub(crate) fn postfix(powers: &[i32]) -> Vec<i32> {
+#[cfg(test)]
+fn postfix(powers: &[i32]) -> Vec<i32> {
     let mut out = vec![0; 3 * powers.len() + 1];
     let n = unsafe { bfcore_postfix(array(powers), output(&mut out)) };
     out.truncate(n as usize);
@@ -262,6 +292,26 @@ mod tests {
             for i in 0..4 {
                 assert_eq!(marks[i], i32::from(path[i][i]), "mask {mask}, vertex {i}");
             }
+        }
+    }
+}
+
+#[test]
+fn direct_ast_matches_postfix_for_every_short_precedence_sequence() {
+    for n in 0..=6 {
+        for mut code in 0..6u32.pow(n) {
+            let powers = (0..n)
+                .map(|_| {
+                    let next = code % 6;
+                    code /= 6;
+                    next as i32 + 1
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                reductions(&powers),
+                reference_reductions(&powers),
+                "{powers:?}"
+            );
         }
     }
 }

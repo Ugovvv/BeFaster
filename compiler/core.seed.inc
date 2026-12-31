@@ -1334,3 +1334,57 @@ seed_at(v_heads,seed_at(v_rows,v_end*2))=seed_at(v_rows,v_end*2+1);
 }
 return v_end;
 }
+int32_t bfcore_ast_build(Array v_powers,Array v_tree){
+__auto_type v_n=seed_count(v_powers);
+__auto_type v_limit=seed_count(v_tree);
+if(v_limit/3<v_n){
+return -1;
+}
+__auto_type v_top=v_limit;
+__auto_type v_pos=0;
+__auto_type v_i=-1;
+while(v_i+1<=v_n){
+v_i+=1;
+while(v_top<v_limit){
+__auto_type v_op=seed_at(v_tree,v_top);
+if(v_i<v_n&&seed_at(v_powers,v_op)<seed_at(v_powers,v_i)){
+break;
+}
+v_top+=1;
+__auto_type v_left=0;
+if(v_top<v_limit){
+v_left=seed_at(v_tree,v_top)+1;
+}
+seed_at(v_tree,v_pos)=v_op;
+seed_at(v_tree,v_pos+1)=v_left;
+seed_at(v_tree,v_pos+2)=v_op+1;
+v_pos+=3;
+}
+if(v_i<v_n){
+v_top-=1;
+seed_at(v_tree,v_top)=v_i;
+}
+}
+return v_pos;
+}
+int32_t bfcore_module_visit(Array v_active,Array v_bindings,int32_t v_path,int32_t v_name,int32_t v_mode){
+if(v_mode==1){
+seed_at(v_active,v_path)=0;
+return 0;
+}
+if(seed_at(v_active,v_path)!=0){
+return -1;
+}
+if(seed_at(v_bindings,v_name)>=0){
+if(seed_at(v_bindings,v_name)!=v_path){
+return -2;
+}
+return 0;
+}
+if(v_mode==2){
+return -3;
+}
+seed_at(v_active,v_path)=1;
+seed_at(v_bindings,v_name)=v_path;
+return 1;
+}

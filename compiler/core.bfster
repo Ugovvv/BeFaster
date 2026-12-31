@@ -1062,7 +1062,63 @@ fn scope_step(heads: &mut i32[], rows: &mut i32[], op: i32, symbol: i32, base: i
         heads[rows[end * 2]] = rows[end * 2 + 1]
     ret end
 
+// Reduce from left to right. Pending operator indices occupy the high
+// end of the triples buffer, so no intermediate postfix array is needed.
+fn ast_build(powers: &i32[], tree: &mut i32[]): i32:
+    val n = @::count(powers)
+    val limit = @::count(tree)
+    if limit / 3 < n:
+        ret -1
+    mut top = limit
+    mut pos = 0
+    for i in 0..=n:
+        while top < limit:
+            val op = tree[top]
+            if i < n && powers[op] < powers[i]:
+                brk
+            top += 1
+            mut left = 0
+            if top < limit:
+                left = tree[top] + 1
+            tree[pos] = op
+            tree[pos + 1] = left
+            tree[pos + 2] = op + 1
+            pos += 3
+        if i < n:
+            top -= 1
+            tree[top] = i
+    ret pos
+
+// Paths and names are interned by the host. One live visit per canonical
+// path. A name may resolve to exactly one path across the import graph.
+fn module_visit(active: &mut i32[], bindings: &mut i32[], path: i32, name: i32, mode: i32): i32:
+    if mode == 1:
+        active[path] = 0
+        ret 0
+    if active[path] != 0:
+        ret -1
+    if bindings[name] >= 0:
+        if bindings[name] != path:
+            ret -2
+        ret 0
+    if mode == 2:
+        ret -3
+    active[path] = 1
+    bindings[name] = path
+    ret 1
+
 fn main():
+    val precedence = [2, 3, 2]
+    mut triples = [0; 9]
+    assert(ast_build(&precedence, &mut triples) == 9 && triples[0] == 1 && triples[8] == 3)
+    mut visits = [0, 0]
+    mut bindings = [-1, -1]
+    assert(module_visit(&mut visits, &mut bindings, 0, 0, 0) == 1)
+    assert(module_visit(&mut visits, &mut bindings, 0, 1, 0) == -1)
+    assert(module_visit(&mut visits, &mut bindings, 0, 0, 1) == 0)
+    assert(module_visit(&mut visits, &mut bindings, 0, 0, 0) == 0)
+    assert(module_visit(&mut visits, &mut bindings, 1, 0, 0) == -2)
+    assert(module_visit(&mut visits, &mut bindings, 1, 1, 2) == -3)
     val post = [0, 1, 2, -2, -1]
     mut tree = [0; 6]
     mut pending = [0; 3]
