@@ -1,0 +1,15 @@
+fn even(n: i32): bool:
+    if n == 0:
+        ret true
+    ret odd(n - 1)
+
+fn odd(n: i32): bool:
+    if n == 0:
+        ret false
+    ret even(n - 1)
+
+fn main():
+    val n = @::arg(0, 511)
+    for i in 0..4:
+        assert(even(n) == (n % 2 == 0))
+    @::out(42)
