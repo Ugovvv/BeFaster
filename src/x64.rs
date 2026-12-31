@@ -28,7 +28,7 @@ pub fn build(
         Err(LowerError::Invalid(msg)) => return Err(msg.into()),
     };
     trace.enter("assembly");
-    let code = match image.linux_x64() {
+    let code = match image.emit_linux_x64(opts.release) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("x64 indisponível: {e}");

@@ -129,3 +129,20 @@ fn utf8_edges_and_concat_agree_across_all_engines() {
     );
     assert_eq!(r["traps"], 2);
 }
+
+#[test]
+fn promoted_temporaries_respect_aliases_calls_and_joins() {
+    let src = r#"fn bump(x:&mut i32):i32{*x+=1;ret *x}
+fn pair(x:i32,y:i32):i32{ret x*10+y}
+fn main(){
+    mut x=@::arg(0,0)
+    val before=x
+    val v=pair(x+1,bump(&mut x))
+    val seen=(x>1 && bump(&mut x)>0) || x==0
+    @::out(before,x,v,seen)
+}"#;
+    assert_eq!(report(src, &["--native", "--x64"], None, 0)["traps"], 0);
+    let image = bfster::mir::executable::lower(&bfster::analyze(src).unwrap(), src).unwrap();
+    let accesses = |s: String| s.matches("QWORD PTR [rbp-").count();
+    assert!(accesses(image.emit_linux_x64(true).unwrap()) < accesses(image.linux_x64().unwrap()));
+}

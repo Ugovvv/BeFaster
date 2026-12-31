@@ -1,6 +1,7 @@
 //! Standalone Linux x86-64 backend. Input is a verified MIR image. Only
 //! numeric identifiers and encoded bytes may cross into assembler syntax.
 use super::*;
+mod registers;
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
@@ -106,7 +107,7 @@ impl Asm {
         }
         Ok(())
     }
-    fn function(&mut self, id: Id, f: &Function) -> Result<(), String> {
+    fn function(&mut self, id: Id, f: &Function, optimize: bool) -> Result<(), String> {
         if f.types.len() > 65536
             || f.types.iter().any(|t| {
                 !matches!(
@@ -124,6 +125,14 @@ impl Asm {
         {
             return Err(format!("tipo ou quadro fora do backend x64 em f{id}"));
         }
+        let locations = optimize.then(|| registers::allocate(f));
+        let slot = |r: Reg| {
+            locations
+                .as_ref()
+                .and_then(|map| map[r])
+                .map(str::to_string)
+                .unwrap_or_else(|| slot(r))
+        };
         // A descriptor (pointer,length) is frame-local. Copying views
         // aliases the backing store, only owner cleanup issues munmap.
         let count = f
@@ -422,11 +431,14 @@ impl Asm {
 }
 impl Image {
     pub fn linux_x64(&self) -> Result<String, String> {
+        self.emit_linux_x64(false)
+    }
+    pub fn emit_linux_x64(&self, optimize: bool) -> Result<String, String> {
         let mut asm = Asm::default();
         asm.line(include_str!("linux64.s"));
         asm.line(format!(".set bf_main,f{}", self.main));
         for (&id, f) in &self.functions {
-            asm.function(id, f)?;
+            asm.function(id, f, optimize)?;
         }
         for id in asm.faults {
             writeln!(asm.code,".Lfail{id}:\nlea rsi,[rip+.Ls{id}]\nmov rdx,[rsi-8]\nmov edi,2\ncall .Lwrite\njmp .Lfatal").unwrap();

@@ -62,7 +62,7 @@ pub fn run(
         let mut suite = super::validate_native::Engines::new()?;
         if options.x64 {
             for (name, image) in [("x64-debug", before), ("x64-release", &after)] {
-                let assembly = match image.linux_x64() {
+                let assembly = match image.emit_linux_x64(name == "x64-release") {
                     Ok(asm) => asm,
                     Err(reason) => {
                         println!(
