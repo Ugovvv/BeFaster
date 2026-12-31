@@ -580,15 +580,52 @@ impl Parser {
         Ok(expanded)
     }
     fn arguments(&mut self) -> Result<Vec<Expr>> {
-        let mut args = vec![];
-        while !self.at(")") {
-            args.push(self.expr(0)?);
-            if !self.eat(",") {
-                break;
+        Ok(self.sequence(false)?.0)
+    }
+
+    // Siblings share a parent but never nest inside one another. Charge
+    // the largest child back to the parent, including nested calls.
+    fn sequence(&mut self, array: bool) -> Result<(Vec<Expr>, Option<Box<Expr>>)> {
+        let close = if array { "]" } else { ")" };
+        let mut values = Vec::new();
+        if self.eat(close) {
+            return Ok((values, None));
+        }
+        let parent = self.expr_nodes;
+        let mut peak = parent;
+        let mut count = None;
+        loop {
+            self.expr_nodes = parent;
+            values.push(self.expr(0)?);
+            peak = peak.max(self.expr_nodes);
+            #[cfg(feature = "body-parser")]
+            let action =
+                self.step(&mut [if array { 7 } else { 6 }, values.len().min(2) as i32, 0])?;
+            #[cfg(not(feature = "body-parser"))]
+            let action = if self.eat(close) {
+                27
+            } else if self.eat(",") {
+                if self.eat(close) { 27 } else { 28 }
+            } else if array && values.len() == 1 && self.eat(";") {
+                29
+            } else {
+                30
+            };
+            match action {
+                27 => break,
+                28 => continue,
+                29 => {
+                    self.expr_nodes = parent;
+                    count = Some(Box::new(self.expr(0)?));
+                    peak = peak.max(self.expr_nodes);
+                    self.need(close)?;
+                    break;
+                }
+                _ => return Err(self.cur().err(format!("esperava '{close}'"))),
             }
         }
-        self.need(")")?;
-        Ok(args)
+        self.expr_nodes = peak;
+        Ok((values, count))
     }
     fn expression(&mut self) -> Result<Expr> {
         self.expr_nodes = 0;
@@ -606,19 +643,7 @@ impl Parser {
             self.need(")")?;
             e
         } else if self.eat("[") {
-            let mut values = vec![];
-            let mut count = None;
-            if !self.at("]") {
-                values.push(self.expr(0)?);
-                if self.eat(";") {
-                    count = Some(Box::new(self.expr(0)?))
-                } else {
-                    while self.eat(",") && !self.at("]") {
-                        values.push(self.expr(0)?)
-                    }
-                }
-            }
-            self.need("]")?;
+            let (values, count) = self.sequence(true)?;
             Expr {
                 token,
                 kind: Kind::Array(values, count),

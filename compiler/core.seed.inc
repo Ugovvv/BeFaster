@@ -982,6 +982,29 @@ return 21;
 }
 return -39;
 }
+if(v_phase==6||v_phase==7){
+__auto_type v_close=5;
+if(v_phase==7){
+v_close=13;
+}
+if(v_a==v_close){
+seed_at(v_state,2)=1;
+return 27;
+}
+if(v_a==9){
+if(v_b==v_close){
+seed_at(v_state,2)=2;
+return 27;
+}
+seed_at(v_state,2)=1;
+return 28;
+}
+if(v_phase==7&&v_a==10&&seed_at(v_state,1)==1){
+seed_at(v_state,2)=1;
+return 29;
+}
+return 30;
+}
 if(v_phase==5){
 seed_at(v_state,0)=1;
 if(v_a==41){
