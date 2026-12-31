@@ -952,3 +952,131 @@ v_i+=1;
 }
 return v_i;
 }
+int32_t bfcore_body_step(int32_t v_a,int32_t v_b,int32_t v_c,Array v_state){
+__auto_type v_phase=seed_at(v_state,0);
+seed_at(v_state,2)=0;
+if(v_phase==0){
+if(v_a!=6){
+return -6;
+}
+seed_at(v_state,0)=1;
+seed_at(v_state,2)=1;
+return 1;
+}
+if(v_phase==3){
+seed_at(v_state,0)=2;
+if(v_a==38){
+seed_at(v_state,2)=1;
+return 18;
+}
+return 19;
+}
+if(v_phase==4){
+seed_at(v_state,0)=1;
+seed_at(v_state,2)=1;
+if(v_a==39){
+return 20;
+}
+if(v_a==40){
+return 21;
+}
+return -39;
+}
+if(v_phase==5){
+seed_at(v_state,0)=1;
+if(v_a==41){
+seed_at(v_state,2)=1;
+return 22;
+}
+if(v_a==42){
+seed_at(v_state,2)=1;
+if(v_b==20){
+seed_at(v_state,2)=2;
+return 22;
+}
+return 23;
+}
+if(v_a==43){
+return 24;
+}
+return 25;
+}
+if(v_a==7){
+seed_at(v_state,2)=1;
+return 0;
+}
+if(v_a==10){
+seed_at(v_state,0)=1;
+seed_at(v_state,2)=1;
+return 1;
+}
+if(v_phase==2){
+return -10;
+}
+if(v_a==0){
+return -7;
+}
+seed_at(v_state,2)=1;
+if(v_a==20){
+seed_at(v_state,1)+=1;
+return 2;
+}
+if(v_a==21){
+return 3;
+}
+if(v_a==28){
+return 8;
+}
+if(v_a==29){
+return 9;
+}
+if(v_a==30){
+if(v_b!=1&&v_b!=2&&v_b!=34&&v_b!=35){
+return -1;
+}
+if(v_c!=31){
+return -31;
+}
+seed_at(v_state,0)=4;
+seed_at(v_state,2)=3;
+return 10;
+}
+seed_at(v_state,0)=2;
+if(v_a==22||v_a==3||v_a==23){
+seed_at(v_state,2)=0;
+return 4;
+}
+if(v_a==24){
+if(v_b==7||v_b==10){
+return 5;
+}
+return 6;
+}
+if(v_a==25||v_a==26){
+return 7;
+}
+if(v_a==32&&(v_c==34||v_c==35)){
+if(v_b!=33){
+return -33;
+}
+seed_at(v_state,2)=3;
+if(v_c==34){
+return 11;
+}
+return 12;
+}
+if(v_a==36){
+if(v_b!=4){
+return -4;
+}
+seed_at(v_state,2)=2;
+return 13;
+}
+if((v_a==1||v_a==2||v_a==34||v_a==35)&&v_b==38){
+seed_at(v_state,2)=2;
+return 14;
+}
+seed_at(v_state,0)=3;
+seed_at(v_state,2)=0;
+return 15;
+}

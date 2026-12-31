@@ -752,7 +752,115 @@ fn binding(tokens: &i32[], allow_try: i32, plan: &mut i32[]): i32:
         i += 1
     ret i
 
+// Resumable block parser. Each call consumes a fixed prefix and requests
+// the next AST fragment from the host. The state belongs to a single block:
+// phase (0 open, 1 statement, 2 separator), if ordinal, consumed token count.
+// Phases 3/4/5 resume after an expression, a range start or an if body.
+// Codes 0..16 match declaration(), 20..43 are classified by parser/body.rs.
+fn body_step(a: i32, b: i32, c: i32, state: &mut i32[]): i32:
+    val phase = state[0]
+    state[2] = 0
+    if phase == 0:
+        if a != 6:
+            ret -6
+        state[0] = 1
+        state[2] = 1
+        ret 1
+    if phase == 3:
+        state[0] = 2
+        if a == 38:
+            state[2] = 1
+            ret 18
+        ret 19
+    if phase == 4:
+        state[0] = 1
+        state[2] = 1
+        if a == 39:
+            ret 20
+        if a == 40:
+            ret 21
+        ret -39
+    if phase == 5:
+        state[0] = 1
+        if a == 41:
+            state[2] = 1
+            ret 22
+        if a == 42:
+            state[2] = 1
+            if b == 20:
+                state[2] = 2
+                ret 22
+            ret 23
+        if a == 43:
+            ret 24
+        ret 25
+    if a == 7:
+        state[2] = 1
+        ret 0
+    if a == 10:
+        state[0] = 1
+        state[2] = 1
+        ret 1
+    if phase == 2:
+        ret -10
+    if a == 0:
+        ret -7
+    state[2] = 1
+    if a == 20:
+        state[1] += 1
+        ret 2
+    if a == 21:
+        ret 3
+    if a == 28:
+        ret 8
+    if a == 29:
+        ret 9
+    if a == 30:
+        if b != 1 && b != 2 && b != 34 && b != 35:
+            ret -1
+        if c != 31:
+            ret -31
+        state[0] = 4
+        state[2] = 3
+        ret 10
+    state[0] = 2
+    if a == 22 || a == 3 || a == 23:
+        state[2] = 0
+        ret 4
+    if a == 24:
+        if b == 7 || b == 10:
+            ret 5
+        ret 6
+    if a == 25 || a == 26:
+        ret 7
+    if a == 32 && (c == 34 || c == 35):
+        if b != 33:
+            ret -33
+        state[2] = 3
+        if c == 34:
+            ret 11
+        ret 12
+    if a == 36:
+        if b != 4:
+            ret -4
+        state[2] = 2
+        ret 13
+    if (a == 1 || a == 2 || a == 34 || a == 35) && b == 38:
+        state[2] = 2
+        ret 14
+    state[0] = 3
+    state[2] = 0
+    ret 15
+
 fn main():
+    mut cursor = [0; 3]
+    assert(body_step(6, 0, 0, &mut cursor) == 1)
+    assert(body_step(20, 0, 0, &mut cursor) == 2 && cursor[1] == 1)
+    assert(body_step(30, 1, 31, &mut cursor) == 10 && cursor[2] == 3)
+    assert(body_step(40, 0, 0, &mut cursor) == 21)
+    assert(body_step(24, 7, 0, &mut cursor) == 5)
+    assert(body_step(1, 0, 0, &mut cursor) == -10)
+    assert(body_step(7, 0, 0, &mut cursor) == 0)
     val local = [1, 8, 2, 14, 1, 19, 12, 0]
     val attempt = [1, 17, 18, 1, 0]
     mut plan = [0; 4]

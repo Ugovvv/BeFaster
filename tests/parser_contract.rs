@@ -160,3 +160,31 @@ fn local_type_prefixes_never_read_past_eof() {
         }
     }
 }
+
+#[test]
+fn disambiguate_ranges_writes_and_early_returns() {
+    let src = "fn main(){;;for write in 0..=2{x[write]+=1;cont}while true{brk}out=2;ret}";
+    let stmts = body(src);
+    let [
+        Stmt::For(id, _, _, true, inner),
+        Stmt::While(_, b),
+        Stmt::Assign(name, _, _),
+        Stmt::Return(_, None),
+    ] = &stmts[..]
+    else {
+        panic!("{stmts:?}")
+    };
+    assert_eq!(id.text, "write");
+    assert_eq!(name.text, "out");
+    assert!(
+        matches!(&inner[..],[Stmt::Write(_,op,_),Stmt::Jump(t)] if op.text=="+=" && t.text=="cont")
+    );
+    assert!(matches!(&b[..],[Stmt::Jump(t)] if t.text=="brk"));
+}
+
+#[test]
+fn nested_if_ordinal_is_local_to_its_block() {
+    let src = "fn main(){if true{if false{@::out(0)} <<><1if> to <else>{!=toprint(1)}} if false{@::out(2)} <<><2if> to <else>{!=toprint(3)}}";
+    let stmts = body(src);
+    assert!(matches!(&stmts[..],[Stmt::If(_,a,_),Stmt::If(_,_,b)] if a.len()==1 && b.len()==1));
+}

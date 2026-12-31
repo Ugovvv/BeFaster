@@ -1,5 +1,7 @@
 #[cfg(feature = "body-parser")]
 mod binding;
+#[cfg(feature = "body-parser")]
+mod body;
 mod headers;
 use crate::{Result, lexer::Token};
 use headers::{Header, Mode};
@@ -235,6 +237,7 @@ impl Parser {
             Ok(())
         }
     }
+    #[cfg(not(feature = "body-parser"))]
     fn block(&mut self) -> Result<Block> {
         self.enter()?;
         self.need("{")?;
@@ -266,36 +269,37 @@ impl Parser {
         self.depth -= 1;
         Ok(stmts)
     }
+    fn match_arms(&mut self) -> Result<Stmt> {
+        let value = self.ident()?;
+        self.need("{")?;
+        let mut arms = vec![];
+        while !self.eat("}") {
+            let name = self.ident()?;
+            let binding = if self.eat("(") {
+                let id = self.ident()?;
+                self.need(")")?;
+                Some(id)
+            } else {
+                None
+            };
+            arms.push(Arm {
+                name,
+                binding,
+                body: self.block()?,
+            });
+            self.eat(",");
+            self.eat(";");
+        }
+        Ok(Stmt::Match(value, arms))
+    }
+    #[cfg(not(feature = "body-parser"))]
     fn stmt(&mut self) -> Result<Stmt> {
         let t = self.cur().clone();
         match t.text.as_str() {
             "match" => {
                 self.take();
-                let value = self.ident()?;
-                self.need("{")?;
-                let mut arms = vec![];
-                while !self.eat("}") {
-                    let name = self.ident()?;
-                    let binding = if self.eat("(") {
-                        let id = self.ident()?;
-                        self.need(")")?;
-                        Some(id)
-                    } else {
-                        None
-                    };
-                    arms.push(Arm {
-                        name,
-                        binding,
-                        body: self.block()?,
-                    });
-                    self.eat(",");
-                    self.eat(";");
-                }
-                Ok(Stmt::Match(value, arms))
+                self.match_arms()
             }
-            #[cfg(feature = "body-parser")]
-            "val" | "mut" | "const" => self.binding(),
-            #[cfg(not(feature = "body-parser"))]
             "val" | "mut" | "const" => {
                 self.take();
                 let id = self.ident()?;
@@ -397,6 +401,7 @@ impl Parser {
             }
         }
     }
+    #[cfg(not(feature = "body-parser"))]
     fn condition(&mut self, ordinal: Option<usize>) -> Result<Stmt> {
         self.enter()?;
         let cond = self.expression()?;

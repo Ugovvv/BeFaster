@@ -64,7 +64,7 @@ impl Snapshot {
         // An experimental compiler can have the same release number as the
         // stable parser. Never let the early hit skip a different frontend.
         #[cfg(feature = "body-parser")]
-        field(b"body-parser:bindings-v1");
+        field(b"body-parser:blocks-v2");
         #[cfg(feature = "reference-core")]
         field(b"reference-core");
         field(&toolchain()?);

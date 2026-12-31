@@ -22,6 +22,7 @@ int32_t bfcore_type_order(Array v17596, Array v17615, Array v17630);
 int32_t bfcore_declaration(Array v18990, int32_t v19006, Array v19017);
 int32_t bfcore_api(Array v21215, Array v21225, Array v21240);
 int32_t bfcore_binding(Array v23191, int32_t v23207, Array v23223);
+int32_t bfcore_body_step(int32_t v24839, int32_t v24847, int32_t v24855, Array v24863);
 static bool bfcore_letter(int32_t v151) {
 int32_t t1 = v151;
 bool t2 = t1 == ((int32_t)95LL);
@@ -3516,4 +3517,324 @@ v23375 = t2003;
 }
 int32_t t2004 = v23375;
 return t2004;
+}
+int32_t bfcore_body_step(int32_t v24839, int32_t v24847, int32_t v24855, Array v24863) {
+int32_t t2005 = checked_index(((int32_t)0LL), v24863.len, 761);
+int32_t t2006 = ((int32_t *)v24863.data)[t2005];
+int32_t v24896 = t2006;
+int32_t t2007 = checked_index(((int32_t)2LL), v24863.len, 762);
+((int32_t *)v24863.data)[t2007] = ((int32_t)0LL);
+int32_t t2008 = v24896;
+bool t2009 = t2008 == ((int32_t)0LL);
+if (t2009) {
+int32_t t2010 = v24839;
+bool t2011 = t2010 != ((int32_t)6LL);
+if (t2011) {
+return ((int32_t)-6LL);
+} else {
+}
+int32_t t2012 = checked_index(((int32_t)0LL), v24863.len, 766);
+((int32_t *)v24863.data)[t2012] = ((int32_t)1LL);
+int32_t t2013 = checked_index(((int32_t)2LL), v24863.len, 767);
+((int32_t *)v24863.data)[t2013] = ((int32_t)1LL);
+return ((int32_t)1LL);
+} else {
+}
+int32_t t2014 = v24896;
+bool t2015 = t2014 == ((int32_t)3LL);
+if (t2015) {
+int32_t t2016 = checked_index(((int32_t)0LL), v24863.len, 770);
+((int32_t *)v24863.data)[t2016] = ((int32_t)2LL);
+int32_t t2017 = v24839;
+bool t2018 = t2017 == ((int32_t)38LL);
+if (t2018) {
+int32_t t2019 = checked_index(((int32_t)2LL), v24863.len, 772);
+((int32_t *)v24863.data)[t2019] = ((int32_t)1LL);
+return ((int32_t)18LL);
+} else {
+}
+return ((int32_t)19LL);
+} else {
+}
+int32_t t2020 = v24896;
+bool t2021 = t2020 == ((int32_t)4LL);
+if (t2021) {
+int32_t t2022 = checked_index(((int32_t)0LL), v24863.len, 776);
+((int32_t *)v24863.data)[t2022] = ((int32_t)1LL);
+int32_t t2023 = checked_index(((int32_t)2LL), v24863.len, 777);
+((int32_t *)v24863.data)[t2023] = ((int32_t)1LL);
+int32_t t2024 = v24839;
+bool t2025 = t2024 == ((int32_t)39LL);
+if (t2025) {
+return ((int32_t)20LL);
+} else {
+}
+int32_t t2026 = v24839;
+bool t2027 = t2026 == ((int32_t)40LL);
+if (t2027) {
+return ((int32_t)21LL);
+} else {
+}
+return ((int32_t)-39LL);
+} else {
+}
+int32_t t2028 = v24896;
+bool t2029 = t2028 == ((int32_t)5LL);
+if (t2029) {
+int32_t t2030 = checked_index(((int32_t)0LL), v24863.len, 784);
+((int32_t *)v24863.data)[t2030] = ((int32_t)1LL);
+int32_t t2031 = v24839;
+bool t2032 = t2031 == ((int32_t)41LL);
+if (t2032) {
+int32_t t2033 = checked_index(((int32_t)2LL), v24863.len, 786);
+((int32_t *)v24863.data)[t2033] = ((int32_t)1LL);
+return ((int32_t)22LL);
+} else {
+}
+int32_t t2034 = v24839;
+bool t2035 = t2034 == ((int32_t)42LL);
+if (t2035) {
+int32_t t2036 = checked_index(((int32_t)2LL), v24863.len, 789);
+((int32_t *)v24863.data)[t2036] = ((int32_t)1LL);
+int32_t t2037 = v24847;
+bool t2038 = t2037 == ((int32_t)20LL);
+if (t2038) {
+int32_t t2039 = checked_index(((int32_t)2LL), v24863.len, 791);
+((int32_t *)v24863.data)[t2039] = ((int32_t)2LL);
+return ((int32_t)22LL);
+} else {
+}
+return ((int32_t)23LL);
+} else {
+}
+int32_t t2040 = v24839;
+bool t2041 = t2040 == ((int32_t)43LL);
+if (t2041) {
+return ((int32_t)24LL);
+} else {
+}
+return ((int32_t)25LL);
+} else {
+}
+int32_t t2042 = v24839;
+bool t2043 = t2042 == ((int32_t)7LL);
+if (t2043) {
+int32_t t2044 = checked_index(((int32_t)2LL), v24863.len, 798);
+((int32_t *)v24863.data)[t2044] = ((int32_t)1LL);
+return ((int32_t)0LL);
+} else {
+}
+int32_t t2045 = v24839;
+bool t2046 = t2045 == ((int32_t)10LL);
+if (t2046) {
+int32_t t2047 = checked_index(((int32_t)0LL), v24863.len, 801);
+((int32_t *)v24863.data)[t2047] = ((int32_t)1LL);
+int32_t t2048 = checked_index(((int32_t)2LL), v24863.len, 802);
+((int32_t *)v24863.data)[t2048] = ((int32_t)1LL);
+return ((int32_t)1LL);
+} else {
+}
+int32_t t2049 = v24896;
+bool t2050 = t2049 == ((int32_t)2LL);
+if (t2050) {
+return ((int32_t)-10LL);
+} else {
+}
+int32_t t2051 = v24839;
+bool t2052 = t2051 == ((int32_t)0LL);
+if (t2052) {
+return ((int32_t)-7LL);
+} else {
+}
+int32_t t2053 = checked_index(((int32_t)2LL), v24863.len, 808);
+((int32_t *)v24863.data)[t2053] = ((int32_t)1LL);
+int32_t t2054 = v24839;
+bool t2055 = t2054 == ((int32_t)20LL);
+if (t2055) {
+int32_t t2056 = checked_index(((int32_t)1LL), v24863.len, 810);
+int32_t t2057 = ((int32_t *)v24863.data)[t2056];
+((int32_t *)v24863.data)[t2056] = add_i32(t2057, ((int32_t)1LL), 810);
+return ((int32_t)2LL);
+} else {
+}
+int32_t t2058 = v24839;
+bool t2059 = t2058 == ((int32_t)21LL);
+if (t2059) {
+return ((int32_t)3LL);
+} else {
+}
+int32_t t2060 = v24839;
+bool t2061 = t2060 == ((int32_t)28LL);
+if (t2061) {
+return ((int32_t)8LL);
+} else {
+}
+int32_t t2062 = v24839;
+bool t2063 = t2062 == ((int32_t)29LL);
+if (t2063) {
+return ((int32_t)9LL);
+} else {
+}
+int32_t t2064 = v24839;
+bool t2065 = t2064 == ((int32_t)30LL);
+if (t2065) {
+int32_t t2066 = v24847;
+bool t2067 = t2066 != ((int32_t)1LL);
+bool t2068 = t2067;
+if (t2068) {
+int32_t t2069 = v24847;
+bool t2070 = t2069 != ((int32_t)2LL);
+t2068 = t2070; }
+bool t2071 = t2068;
+if (t2071) {
+int32_t t2072 = v24847;
+bool t2073 = t2072 != ((int32_t)34LL);
+t2071 = t2073; }
+bool t2074 = t2071;
+if (t2074) {
+int32_t t2075 = v24847;
+bool t2076 = t2075 != ((int32_t)35LL);
+t2074 = t2076; }
+if (t2074) {
+return ((int32_t)-1LL);
+} else {
+}
+int32_t t2077 = v24855;
+bool t2078 = t2077 != ((int32_t)31LL);
+if (t2078) {
+return ((int32_t)-31LL);
+} else {
+}
+int32_t t2079 = checked_index(((int32_t)0LL), v24863.len, 823);
+((int32_t *)v24863.data)[t2079] = ((int32_t)4LL);
+int32_t t2080 = checked_index(((int32_t)2LL), v24863.len, 824);
+((int32_t *)v24863.data)[t2080] = ((int32_t)3LL);
+return ((int32_t)10LL);
+} else {
+}
+int32_t t2081 = checked_index(((int32_t)0LL), v24863.len, 826);
+((int32_t *)v24863.data)[t2081] = ((int32_t)2LL);
+int32_t t2082 = v24839;
+bool t2083 = t2082 == ((int32_t)22LL);
+bool t2084 = t2083;
+if (!t2084) {
+int32_t t2085 = v24839;
+bool t2086 = t2085 == ((int32_t)3LL);
+t2084 = t2086; }
+bool t2087 = t2084;
+if (!t2087) {
+int32_t t2088 = v24839;
+bool t2089 = t2088 == ((int32_t)23LL);
+t2087 = t2089; }
+if (t2087) {
+int32_t t2090 = checked_index(((int32_t)2LL), v24863.len, 828);
+((int32_t *)v24863.data)[t2090] = ((int32_t)0LL);
+return ((int32_t)4LL);
+} else {
+}
+int32_t t2091 = v24839;
+bool t2092 = t2091 == ((int32_t)24LL);
+if (t2092) {
+int32_t t2093 = v24847;
+bool t2094 = t2093 == ((int32_t)7LL);
+bool t2095 = t2094;
+if (!t2095) {
+int32_t t2096 = v24847;
+bool t2097 = t2096 == ((int32_t)10LL);
+t2095 = t2097; }
+if (t2095) {
+return ((int32_t)5LL);
+} else {
+}
+return ((int32_t)6LL);
+} else {
+}
+int32_t t2098 = v24839;
+bool t2099 = t2098 == ((int32_t)25LL);
+bool t2100 = t2099;
+if (!t2100) {
+int32_t t2101 = v24839;
+bool t2102 = t2101 == ((int32_t)26LL);
+t2100 = t2102; }
+if (t2100) {
+return ((int32_t)7LL);
+} else {
+}
+int32_t t2103 = v24839;
+bool t2104 = t2103 == ((int32_t)32LL);
+bool t2105 = t2104;
+if (t2105) {
+int32_t t2106 = v24855;
+bool t2107 = t2106 == ((int32_t)34LL);
+bool t2108 = t2107;
+if (!t2108) {
+int32_t t2109 = v24855;
+bool t2110 = t2109 == ((int32_t)35LL);
+t2108 = t2110; }
+t2105 = t2108; }
+if (t2105) {
+int32_t t2111 = v24847;
+bool t2112 = t2111 != ((int32_t)33LL);
+if (t2112) {
+return ((int32_t)-33LL);
+} else {
+}
+int32_t t2113 = checked_index(((int32_t)2LL), v24863.len, 839);
+((int32_t *)v24863.data)[t2113] = ((int32_t)3LL);
+int32_t t2114 = v24855;
+bool t2115 = t2114 == ((int32_t)34LL);
+if (t2115) {
+return ((int32_t)11LL);
+} else {
+}
+return ((int32_t)12LL);
+} else {
+}
+int32_t t2116 = v24839;
+bool t2117 = t2116 == ((int32_t)36LL);
+if (t2117) {
+int32_t t2118 = v24847;
+bool t2119 = t2118 != ((int32_t)4LL);
+if (t2119) {
+return ((int32_t)-4LL);
+} else {
+}
+int32_t t2120 = checked_index(((int32_t)2LL), v24863.len, 846);
+((int32_t *)v24863.data)[t2120] = ((int32_t)2LL);
+return ((int32_t)13LL);
+} else {
+}
+int32_t t2121 = v24839;
+bool t2122 = t2121 == ((int32_t)1LL);
+bool t2123 = t2122;
+if (!t2123) {
+int32_t t2124 = v24839;
+bool t2125 = t2124 == ((int32_t)2LL);
+t2123 = t2125; }
+bool t2126 = t2123;
+if (!t2126) {
+int32_t t2127 = v24839;
+bool t2128 = t2127 == ((int32_t)34LL);
+t2126 = t2128; }
+bool t2129 = t2126;
+if (!t2129) {
+int32_t t2130 = v24839;
+bool t2131 = t2130 == ((int32_t)35LL);
+t2129 = t2131; }
+bool t2132 = t2129;
+if (t2132) {
+int32_t t2133 = v24847;
+bool t2134 = t2133 == ((int32_t)38LL);
+t2132 = t2134; }
+if (t2132) {
+int32_t t2135 = checked_index(((int32_t)2LL), v24863.len, 849);
+((int32_t *)v24863.data)[t2135] = ((int32_t)2LL);
+return ((int32_t)14LL);
+} else {
+}
+int32_t t2136 = checked_index(((int32_t)0LL), v24863.len, 851);
+((int32_t *)v24863.data)[t2136] = ((int32_t)3LL);
+int32_t t2137 = checked_index(((int32_t)2LL), v24863.len, 852);
+((int32_t *)v24863.data)[t2137] = ((int32_t)0LL);
+return ((int32_t)15LL);
 }

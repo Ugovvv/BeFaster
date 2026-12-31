@@ -38,6 +38,23 @@ def cases():
             damaged.add("fn main(){"+text[:i])
             damaged.add("fn main(){"+text[:i]+text[i+1:]+"}")
     yield "mutations", sorted(damaged)
+    blocks = []
+    for head, sep, tail in itertools.product(
+        ("if true{@::out(1)}", "ret", "assert(true)", "while false{cont}",
+         "for write in 1..=2{brk}", "mut x=0", "x+=2", "x[0]=1", "f(1)",
+         "match v{Ok(x){ret x}, Err(e){ret e}}", "@::out(1)", "loop{brk}"),
+        ("", " ", ";", ";;"),
+        ("", "else{ret}", "elif false{ret}", "ret 1", "@::write(2)", "<<> else{@::out[1](3)}")
+    ):
+        blocks.append("fn main(){" + head + sep + tail + "}")
+    for stmt in ("for i in 1..=9{@::write(i)}", "assert(true)", "@::out(0)", "a[2]+=1",
+                 "if false{}else if true{ret}", "while true{brk}", "match v{Ok(x){ret x}}"):
+        blocks.extend("fn main(){" + stmt[:end] for end in range(len(stmt) + 1))
+    for n in (38, 39, 40, 41, 47, 48, 49, 78, 79, 80, 81, 95, 96, 97):
+        blocks.extend(["fn main(){" + "if true{" * n + "}" * (n + 1),
+                       "fn main(){" + "loop{" * n + "}" * (n + 1),
+                       "fn main(){val x=" + "1+" * n + "1}"])
+    yield "blocks", blocks
 
 
 def build(folder, reference, features):
