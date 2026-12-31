@@ -116,13 +116,14 @@ fn offset(src: &str, p: &V) -> Option<usize> {
     };
     let mut units = 0;
     let row = src[start..].split('\n').next()?;
+    let row = row.strip_suffix('\r').unwrap_or(row);
     for (i, c) in row.char_indices() {
         if units == col {
             return Some(start + i);
         }
         units += c.len_utf16()
     }
-    (units == col).then_some(start + row.len())
+    (units <= col).then_some(start + row.len())
 }
 impl Document {
     fn query(&self, method: &str, p: &V) -> V {
@@ -328,10 +329,68 @@ struct Opened {
     document: Document,
     version: V,
     syntax: crate::parser::Cache,
+    needs_snapshot: bool,
+}
+
+const MAX_DOCUMENT: usize = 32 * 1024 * 1024;
+
+// Ranges refer to the result of the preceding edit. Stage the batch so
+// an invalid UTF-16 boundary cannot leave a half-updated syntax cache.
+fn apply_edits(previous: Option<&str>, changes: &V) -> Option<String> {
+    let changes = changes.as_array()?;
+    let mut text = if changes.first()?["range"].is_null() {
+        String::new()
+    } else {
+        previous?.to_owned()
+    };
+    for change in changes {
+        let replacement = change["text"].as_str()?;
+        let range = &change["range"];
+        if range.is_null() {
+            if replacement.len() > MAX_DOCUMENT {
+                return None;
+            }
+            text.clear();
+            text.push_str(replacement);
+        } else {
+            let start = offset(&text, &range["start"])?;
+            let end = offset(&text, &range["end"])?;
+            let removed = text.get(start..end)?;
+            if text.len() - removed.len() + replacement.len() > MAX_DOCUMENT {
+                return None;
+            }
+            text.replace_range(start..end, replacement);
+        }
+    }
+    Some(text)
 }
 
 impl Opened {
+    fn change(&mut self, uri: &str, version: &V, changes: &V) -> Option<V> {
+        if let (Some(prev), Some(now)) = (self.version.as_i64(), version.as_i64())
+            && now <= prev
+        {
+            return None;
+        }
+        let previous = (!self.needs_snapshot).then_some(self.document.src.as_str());
+        self.version = version.clone();
+        if let Some(text) = apply_edits(previous, changes) {
+            self.document.src = text;
+            self.needs_snapshot = false;
+        } else {
+            self.needs_snapshot = true;
+            self.document.program = None;
+        }
+        Some(self.refresh(uri))
+    }
+
     fn refresh(&mut self, uri: &str) -> V {
+        if self.needs_snapshot {
+            return json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
+                "params":{"uri":uri,"version":self.version,"diagnostics":[{
+                    "range":range("",0,0),"severity":1,"source":"bfster",
+                    "message":"edição inválida, reabra o arquivo para sincronizar"}]}});
+        }
         let src = &self.document.src;
         let path = local_file(uri);
         let mut diagnostics = vec![];
@@ -398,7 +457,7 @@ pub fn serve() -> io::Result<()> {
         }
         let mut data = vec![
             0;
-            len.filter(|n| *n <= 32 * 1024 * 1024)
+            len.filter(|n| *n <= MAX_DOCUMENT)
                 .ok_or(io::ErrorKind::InvalidData)?
         ];
         std::io::Read::read_exact(&mut input, &mut data)?;
@@ -410,7 +469,7 @@ pub fn serve() -> io::Result<()> {
         let id = &msg["id"];
         let result = match method {
             "initialize" => {
-                json!({"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,
+                json!({"capabilities":{"textDocumentSync":2,"hoverProvider":true,"definitionProvider":true,
                 "renameProvider":{"prepareProvider":true},"referencesProvider":true,"documentFormattingProvider":true,"completionProvider":{}}})
             }
             "shutdown" => {
@@ -424,13 +483,19 @@ pub fn serve() -> io::Result<()> {
                     docs.remove(uri);
                     json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
                         "params":{"uri":uri,"diagnostics":[],"version":doc["version"]}})
+                } else if method.ends_with("Change") {
+                    let Some(open) = docs.get_mut(uri) else {
+                        continue;
+                    };
+                    let Some(message) = open.change(uri, &doc["version"], &p["contentChanges"])
+                    else {
+                        continue;
+                    };
+                    message
                 } else {
                     let open = docs.entry(uri.to_owned()).or_default();
-                    open.document.src = doc["text"]
-                        .as_str()
-                        .or_else(|| p["contentChanges"][0]["text"].as_str())
-                        .unwrap_or("")
-                        .to_owned();
+                    open.needs_snapshot = false;
+                    open.document.src = doc["text"].as_str().unwrap_or("").to_owned();
                     open.version = doc["version"].clone();
                     open.refresh(uri)
                 };
@@ -453,6 +518,7 @@ pub fn serve() -> io::Result<()> {
             | "textDocument/completion"
             | "textDocument/formatting" => docs
                 .get(uri)
+                .filter(|d| !d.needs_snapshot)
                 .map(|d| d.document.query(method, p))
                 .unwrap_or(V::Null),
             _ => {
@@ -602,5 +668,46 @@ mod tests {
         assert!(open.affected(&json!([{"uri":file_uri(&leaf),"type":3}])));
         open.refresh(&uri);
         assert!(open.document.program.is_none());
+    }
+
+    fn edit(line: usize, start: usize, end: usize, text: &str) -> V {
+        json!({"range":{"start":{"line":line,"character":start},"end":{"line":line,"character":end}},"text":text})
+    }
+    #[test]
+    fn ranges_follow_previous_edits_and_utf16_boundaries() {
+        let src = "🌱a\r\ntexto";
+        let changes = json!([edit(0, 2, 3, "xyz"), edit(0, 5, 5, "!"), edit(1, 1, 5, "á")]);
+        assert_eq!(apply_edits(Some(src), &changes).unwrap(), "🌱xyz!\r\ntá");
+        let join = json!([{"range":{"start":{"line":0,"character":3},"end":{"line":1,"character":2}},"text":" " }]);
+        assert_eq!(apply_edits(Some(src), &join).unwrap(), "🌱a xto");
+        assert!(apply_edits(Some(src), &json!([edit(0, 1, 2, "x")])).is_none());
+        assert!(apply_edits(Some(src), &json!([edit(0, 3, 2, "x")])).is_none());
+        assert!(apply_edits(Some(src), &json!([edit(3, 0, 1, "x")])).is_none());
+    }
+
+    #[test]
+    fn stale_versions_and_invalid_batches_cannot_replace_the_last_valid_snapshot() {
+        let uri = "file:///main.bfster";
+        let mut open = Opened::default();
+        let valid = json!([{"text":"fn main(){}"}]);
+        open.change(uri, &json!(1), &valid).unwrap();
+        let bad = json!([edit(0, 0, 1, "g"), edit(3, 0, 1, "")]);
+        open.change(uri, &json!(3), &bad).unwrap();
+        assert!(open.needs_snapshot && open.document.program.is_none());
+        assert_eq!(open.document.src, "fn main(){}");
+        assert!(open.change(uri, &json!(2), &valid).is_none());
+        open.change(uri, &json!(4), &json!([edit(0, 0, 1, "a")]))
+            .unwrap();
+        assert!(open.needs_snapshot);
+        let msg = open
+            .change(
+                uri,
+                &json!(5),
+                &json!([{"text":"fn bad(){}"},{"text":"fn main(){}"}]),
+            )
+            .unwrap();
+        assert_eq!(msg["params"]["diagnostics"], json!([]));
+        assert!(open.document.program.is_some());
+        assert!(!open.needs_snapshot);
     }
 }
