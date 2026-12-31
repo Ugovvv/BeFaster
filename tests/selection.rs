@@ -137,3 +137,32 @@ fn unrelated_helper_in_shared_module_does_not_force_a_rerun() {
         "2 executado(s), 0 pulado(s), 1 falha(s)",
     );
 }
+
+#[test]
+fn pure_text_and_float_edits_agree_with_full_execution() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    project(dir);
+    let text = dir.join("tests/text.bfster");
+    let passed = r#"fn main(){val t=@::concat("a","b");val y=@::substring(t,1,2);assert(@::starts_with(y,"b"))}"#;
+    fs::write(&text, passed).unwrap();
+    fs::write(
+        dir.join("tests/floats.bfster"),
+        "fn main(){val a=[1.0,2.0];assert(a[1]==2.0)}",
+    )
+    .unwrap();
+    run(dir, &["--affected"], 0, "4 executado(s)");
+    run(dir, &["--audit-selection"], 0, "seria pulado");
+    run(dir, &["--affected"], 0, "0 executado(s), 4 pulado(s)");
+    fs::write(text, passed.replace("1,2", "1,3")).unwrap();
+    for (args, summary) in [
+        (
+            &["--affected"][..],
+            "1 executado(s), 3 pulado(s), 1 falha(s)",
+        ),
+        (&[][..], "4 teste(s), 1 falha(s)"),
+    ] {
+        let log = run(dir, args, 1, summary);
+        assert!(log.contains("falhou tests/text.bfster"), "{log}");
+    }
+}

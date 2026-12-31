@@ -596,7 +596,19 @@ impl Image {
             .values()
             .flat_map(|f| &f.code)
             .all(|i| match i.op {
-                Op::Service(..) => false,
+                Op::Service(_, ref name, _) => matches!(
+                    name.as_str(),
+                    "text_as_bytes"
+                        | "text_octet"
+                        | "text_length"
+                        | "text_byte"
+                        | "text_words"
+                        | "text_starts"
+                        | "text_ends"
+                        | "text_contains"
+                        | "text_substring"
+                        | "text_concat"
+                ),
                 Op::Address(..)
                 | Op::Load(..)
                 | Op::StoreRef(..)
