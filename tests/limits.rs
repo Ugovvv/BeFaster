@@ -30,3 +30,20 @@ fn siblings_do_not_reset_the_parents_budget() {
         assert!(analyze(&format!("fn main(){{val x={s}}}")).is_err());
     }
 }
+
+#[test]
+fn constant_tables_skip_per_item_stores_without_merging_effects() {
+    for (row, needle) in [
+        (vec!["7".to_string(); 128], "for (int32_t i"),
+        ((0..128).map(|n| n.to_string()).collect(), "memcpy(v"),
+        (vec!["value()".to_string(); 128], "[127] = t"),
+    ] {
+        let source = format!(
+            "fn value():i32{{ret 7}} fn main(){{val a=[{}];@::out(a[127])}}",
+            row.join(",")
+        );
+        let program = bfster::analyze(&source).unwrap();
+        let code = bfster::backend::generate(&program, &source);
+        assert!(code.contains(needle), "{needle}");
+    }
+}

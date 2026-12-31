@@ -403,7 +403,24 @@ impl Emitter {
             "ARRAY_OWNER v{id} = allocate_array({len}, sizeof({data}), {});",
             self.row(id)
         ));
-        if count.is_some() {
+        if count.is_none()
+            && items.len() >= 64
+            && items.iter().all(|e| matches!(e.kind, Kind::Literal(_)))
+        {
+            // Constant initialization has no user-visible effects. Avoid one
+            // C statement per literal and keep the initializer off the stack.
+            if values.iter().all(|x| x == &values[0]) {
+                self.line(&format!("for (int32_t i{id}=0; i{id}<v{id}.len; ++i{id}) (({data} *)v{id}.data)[i{id}] = {};",values[0]));
+            } else {
+                self.line(&format!("static const {data} init{id}[] = {{"));
+                for chunk in values.chunks(32) {
+                    self.line(&format!("{},", chunk.join(",")));
+                }
+                self.line(&format!(
+                    "}}; memcpy(v{id}.data, init{id}, sizeof(init{id}));"
+                ));
+            }
+        } else if count.is_some() {
             self.line(&format!("for (int32_t i{id}=0; i{id}<v{id}.len; ++i{id}) (({data} *)v{id}.data)[i{id}] = {};",values[0]))
         } else {
             for (i, x) in values.iter().enumerate() {
