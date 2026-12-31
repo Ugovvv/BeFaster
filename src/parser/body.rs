@@ -31,6 +31,38 @@ fn code(t: &Token) -> i32 {
 }
 
 impl Parser {
+    fn match_arms(&mut self) -> Result<Stmt> {
+        let value = self.ident()?;
+        self.need("{")?;
+        let mut arms = vec![];
+        loop {
+            let tokens = &self.tokens[self.i..];
+            let mut codes = [0; 7];
+            for (dst, t) in codes[..6].iter_mut().zip(tokens) {
+                *dst = headers::code(t);
+            }
+            let mut plan = [0; 3];
+            let action = crate::native::match_head(&codes, !arms.is_empty(), &mut plan);
+            let [next, name, binding] = plan;
+            if action < 0 {
+                return Err(tokens[next as usize].err(if action == -5 {
+                    "esperava ')'"
+                } else {
+                    "esperava identificador"
+                }));
+            }
+            self.i += next as usize;
+            if action == 0 {
+                break;
+            }
+            arms.push(Arm {
+                name: tokens[name as usize].clone(),
+                binding: (action == 2).then(|| tokens[binding as usize].clone()),
+                body: self.block()?,
+            });
+        }
+        Ok(Stmt::Match(value, arms))
+    }
     fn step(&mut self, state: &mut [i32; 3]) -> Result<i32> {
         let tokens = &self.tokens[self.i..];
         let mut codes = [0; 3];

@@ -1080,3 +1080,41 @@ seed_at(v_state,0)=3;
 seed_at(v_state,2)=0;
 return 15;
 }
+int32_t bfcore_match_head(Array v_t,int32_t v_after,Array v_plan){
+__auto_type v_i=0;
+if(v_after!=0){
+if(seed_at(v_t,v_i)==9){
+v_i+=1;
+}
+if(seed_at(v_t,v_i)==10){
+v_i+=1;
+}
+}
+seed_at(v_plan,0)=v_i;
+if(seed_at(v_t,v_i)==7){
+seed_at(v_plan,0)+=1;
+return 0;
+}
+if(seed_at(v_t,v_i)!=1&&seed_at(v_t,v_i)!=2){
+return -1;
+}
+seed_at(v_plan,1)=v_i;
+v_i+=1;
+if(seed_at(v_t,v_i)!=4){
+seed_at(v_plan,0)=v_i;
+return 1;
+}
+v_i+=1;
+seed_at(v_plan,0)=v_i;
+if(seed_at(v_t,v_i)!=1&&seed_at(v_t,v_i)!=2){
+return -1;
+}
+seed_at(v_plan,2)=v_i;
+v_i+=1;
+seed_at(v_plan,0)=v_i;
+if(seed_at(v_t,v_i)!=5){
+return -5;
+}
+seed_at(v_plan,0)+=1;
+return 2;
+}

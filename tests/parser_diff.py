@@ -55,6 +55,13 @@ def cases():
                        "fn main(){" + "loop{" * n + "}" * (n + 1),
                        "fn main(){val x=" + "1+" * n + "1}"])
     yield "blocks", blocks
+    yield "arms", [
+        "fn main(){match v{" + first + separator + second + "}}"
+        for first, separator, second in itertools.product(
+            ("", "Ok(x){ret x}", "Nil{}", "Vec(Vec){ret 4}"),
+            ("", ",", ";", ",;", ";,", ",,", ";;"),
+            ("", "Err(e){}", "_{}", "X(_){}", "X(try){}", "X(){}", "X(x{}", "Y", "try{}"))
+    ]
 
 
 def build(folder, reference, features):

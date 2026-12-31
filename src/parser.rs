@@ -287,6 +287,7 @@ impl Parser {
         self.depth -= 1;
         Ok(stmts)
     }
+    #[cfg(not(feature = "body-parser"))]
     fn match_arms(&mut self) -> Result<Stmt> {
         let value = self.ident()?;
         self.need("{")?;

@@ -145,7 +145,7 @@ v_indent-=4;
 return 0;
 }
 static bool v_exported(const char *v_name){
-return v_same(v_name,"scan")||v_same(v_name,"token_info")||v_same(v_name,"layout")||v_same(v_name,"assemble")||v_same(v_name,"declaration")||v_same(v_name,"binding")||v_same(v_name,"body_step")||v_same(v_name,"type_order")||v_same(v_name,"postfix")||v_same(v_name,"api")||v_same(v_name,"linear")||v_same(v_name,"ownership")||v_same(v_name,"loan")||v_same(v_name,"overlap")||v_same(v_name,"loan_block")||v_same(v_name,"binary_rule")||v_same(v_name,"plan")||v_same(v_name,"status");
+return v_same(v_name,"scan")||v_same(v_name,"token_info")||v_same(v_name,"layout")||v_same(v_name,"assemble")||v_same(v_name,"declaration")||v_same(v_name,"binding")||v_same(v_name,"body_step")||v_same(v_name,"match_head")||v_same(v_name,"type_order")||v_same(v_name,"postfix")||v_same(v_name,"api")||v_same(v_name,"linear")||v_same(v_name,"ownership")||v_same(v_name,"loan")||v_same(v_name,"overlap")||v_same(v_name,"loan_block")||v_same(v_name,"binary_rule")||v_same(v_name,"plan")||v_same(v_name,"status");
 }
 static int32_t v_signature(const char *v_s,int32_t v_start,int32_t v_library){
 __auto_type v_a=v_skip(v_s,v_start);

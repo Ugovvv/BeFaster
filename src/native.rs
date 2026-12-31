@@ -29,6 +29,8 @@ unsafe extern "C" {
     fn bfcore_assemble(spans: Array, events: Array, size: i32, stream: Array) -> i32;
     fn bfcore_type_order(nodes: Array, edges: Array, order: Array) -> i32;
     #[cfg(feature = "body-parser")]
+    fn bfcore_match_head(tokens: Array, after: i32, plan: Array) -> i32;
+    #[cfg(feature = "body-parser")]
     fn bfcore_body_step(a: i32, b: i32, c: i32, state: Array) -> i32;
     #[cfg(feature = "body-parser")]
     fn bfcore_binding(tokens: Array, allow_try: i32, plan: Array) -> i32;
@@ -62,6 +64,10 @@ pub(crate) fn assemble(spans: &[i32], events: &[i32], size: i32, stream: &mut [i
 pub(crate) fn type_order(nodes: &mut [i32], edges: &[i32], order: &mut [i32]) -> i32 {
     debug_assert_eq!(nodes.len(), 4 * order.len());
     unsafe { bfcore_type_order(output(nodes), array(edges), output(order)) }
+}
+#[cfg(feature = "body-parser")]
+pub(crate) fn match_head(tokens: &[i32; 7], after: bool, plan: &mut [i32; 3]) -> i32 {
+    unsafe { bfcore_match_head(array(tokens), i32::from(after), output(plan)) }
 }
 #[cfg(feature = "body-parser")]
 pub(crate) fn body_step([a, b, c]: [i32; 3], state: &mut [i32; 3]) -> i32 {
