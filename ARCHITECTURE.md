@@ -1,4 +1,4 @@
-# Arquitetura 0.1.4-beta2
+# Arquitetura da BeFaster · desenvolvimento da 0.1.4-beta3
 
 O [guia da beta1](BETA14.md) delimita a parte autocompilável. A tabela abaixo lista a responsabilidade de cada componente em conjunto com o núcleo nativo.
 
@@ -10,7 +10,11 @@ A [política de retenção](compiler/policy.bfster) é compilada pelo seed. O co
 
 O [adaptador de cabeçalhos](src/parser/headers.rs) envia ao núcleo uma sequência de classes de tokens encerrada com zero. A função `declaration` devolve a posição seguinte, o índice do resultado opcional e triplas de nome, início e fim de tipo. Os índices conservam a posição no arquivo original. O host materializa a AST e analisa os corpos no modo padrão.
 
-Com `body-parser`, o [adaptador de blocos](src/parser/body.rs) passa até três classes de token e um vetor de três inteiros a `body_step`. O estado contém a fase, a posição ordinal do último if e o número de tokens consumidos. Cada chamada pede um fragmento ao host, encerra o bloco ou devolve um código de erro. Os estados de continuação distinguem o fim da instrução, uma escrita após expressão, o segundo extremo de um intervalo e o ramo após if. A rotina [binding](src/parser/binding.rs) traduz o plano de declaração produzido no núcleo. A expansão de Push, braços de match e expressões primárias ainda dependem do parser Rust.
+Com `body-parser`, o [adaptador de blocos](src/parser/body.rs) passa até três classes de token e um vetor de três inteiros a `body_step`. O estado contém a fase, a posição ordinal do último if e o número de tokens consumidos. Cada chamada pede um fragmento ao host, encerra o bloco ou devolve um código de erro. Os estados de continuação distinguem o fim da instrução, uma escrita após expressão, o segundo extremo de um intervalo e o ramo após if. A rotina [binding](src/parser/binding.rs) traduz o plano de declaração produzido no núcleo. A função `match_head` reconhece padrões, capturas e separadores. As fases 6 e 7 de `body_step` tratam continuação de argumentos e listas. As fases 8 a 10 reconhecem prefixos, primárias, sufixos e fatias. O host Rust monta a AST, resolve nomes qualificados e expande Push.
+
+O [núcleo](compiler/core.bfster) determina também as componentes recursivas do grafo de efeitos. A decisão ocorre antes do folding e acompanha o programa tipado até o [MIR executável](src/mir/executable.rs), o emissor convencional e o emissor por unidades. O HIR com `Chain` mantém a largura de `elif` independente da profundidade. Veja as [invariantes e testes](BETA14_3_ROBUSTNESS.md).
+
+A [segunda rodada](BETA14_3_EVOLUTION.md) documenta os contratos de diagnósticos, validação de transformações, consultas SMT-LIB e cache de objetos. A análise de tipos e de ownership continua obrigatória em edições no modo `--units`. O interpretador executa o subconjunto suportado sem invocar o compilador C. A geração de binários continua dependendo dele.
 
 O [cache da sessão LSP](src/parser/cache.rs) compara intervalos completos de tokens após a especialização. Uma função com texto idêntico mas deslocada no arquivo requer novos spans. A cópia da árvore fica separada das mudanças de nomes e IDs do resolvedor. O servidor revalida todos os tipos e empréstimos do consumidor quando recebe uma alteração de dependência observada.
 

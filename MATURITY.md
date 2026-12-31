@@ -1,4 +1,4 @@
-# Maturidade da BeFaster 0.1.4-beta2
+# Maturidade da BeFaster · 0.1.4-beta3 em desenvolvimento
 
 Esta é uma versão experimental. **Autocompilação parcial**, sem promessa de estabilidade de ABI ou uso geral em produção. As áreas abaixo agrupam os critérios recebidos. Um recurso só conta como implementado no alcance descrito pela especificação e pelos testes. A lista de recursos de [Peter Chapin](https://www.pchapin.org/VTSU/cis-3030/checklist.html) orienta a separação entre linguagem e ambiente. As [orientações do WG23, itens 49–55](https://www.open-std.org/jtc1/sc22/wg23/docs/ISO-IECJTC1-SC22-WG23_N0727-language-designer-advice-after-meeting-49-20170127.pdf#page=6) motivam os controles de fluxo estruturado, acesso a parâmetros, duração de referências, assinaturas e falhas. Esta revisão não é uma certificação ISO.
 
@@ -16,7 +16,9 @@ A [beta2](BETA14_2.md) cobre recuperação de E/S e texto, liberação seletiva 
 
 ### Critérios da próxima prévia
 
-Na [preparação da beta3](BETA14_3.md) o parser experimental preservou o resultado de 2.243 entradas em duas configurações. O MIR executável e os dois perfis nativos concordaram em 454 programas históricos. Outros 149 foram rejeitados estaticamente e 22 ficaram fora do subconjunto. As 152 verificações Rust passaram em cada configuração local (padrão, `body-parser` e `body-parser,reference-core`) no código de `50a0408`. O cache por função está restrito à sintaxe no LSP. A seleção de testes é experimental. A [medição das edições](BETA14_3.md#repetição-com-a-candidata) ficou abaixo de 100 ms no p95 nas três sessões locais. A beta2 repetida também ficou abaixo do limite. Atribuir uma aceleração à candidata requer evidência adicional.
+A [primeira rodada](BETA14_3.md) comparou 2.243 entradas com a beta2. Na [segunda rodada](BETA14_3_EVOLUTION.md), 454 programas históricos foram executados, 149 rejeitados estaticamente e 22 permaneceram fora do MIR. Houve 2.270 verificações finitas de folding. O cache sintático do LSP e o cache de objetos escalares Linux têm granularidade de função. Continuam pendentes produtos tipados persistentes, efeitos transversais, cobertura do runtime no MIR e auditoria independente do cache. A [latência de edição](benchmarks/beta3/evolution/README.md) cumpriu o alvo local na segunda rodada, com custo elevado no primeiro build de objetos.
+
+A [revisão de robustez](BETA14_3_ROBUSTNESS.md) de `f29d059` passou em 171 testes por configuração local e 3.595 entradas diferenciais em dois caminhos do núcleo. A revisão cobre as oito regressões relatadas, autocompilação parcial e limites explícitos. A substituição atômica aplica-se ao formatador e ao lock de pacotes. Não há garantia geral de escrita atômica no runtime. As medições locais são Linux x86-64. Para o histórico de CI da revisão anterior, veja a [execução 52880516917](https://github.com/Ugovvv/BeFaster/actions/runs/52880516917).
 
 ## Mudanças verificáveis da 0.1.4-beta1
 

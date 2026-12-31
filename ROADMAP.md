@@ -16,6 +16,12 @@ A prévia distribuída é a [0.1.4-beta2](BETA14_2.md). A [beta3 está em desenv
 
 Veja os experimentos propostos a partir de [Blood e Rattle](RESEARCH.md).
 
+### Critérios que permanecem abertos
+
+A [revisão atual](BETA14_3_ROBUSTNESS.md) permanece na beta3. O próximo passo do self-hosting é levar nomes qualificados, campos e expansão de Push ao núcleo. Depois, separar a arena de AST da interface de Rust, comparar os diagnósticos e migrar a tipagem e o lowering por operação. Para reduzir a dependência de C, a fronteira proposta é o MIR verificado com execução diferencial antes de tentar um backend nativo alternativo. A [pesquisa de alternativas](RESEARCH_BETA3.md) registra critérios de correção, custo e ABI.
+
+A comparação com 16 linguagens fica para uma etapa própria. Começar por duas ou três, cada qual com uma pergunta delimitada. Exemplos são latência de diagnóstico após editar um módulo em 10 mil linhas contra Rust, compilação e linkedição de 32 funções contra C++ e produto matricial com caudas contra BLAS. Publicar fontes equivalentes, tolerâncias, distribuição de tempos, versões, threads, memória e casos perdidos. Não agregar as razões em um índice de superioridade geral.
+
 ### Por que começar pelo frontend
 
 A separação de empréstimos determina quais programas são aceitos. Mover essa decisão para o núcleo exigiu oráculos independentes, inclusive para programas recusados. A migração dos corpos deve preservar esses contratos. A meta de autocompilação integral continua sendo reconstruir duas gerações do compilador completo sem Rust e comparar diagnósticos e resultados. O bootstrap do dialeto interno cobre apenas uma parte desse caminho.

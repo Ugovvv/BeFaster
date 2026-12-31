@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento para a 0.1.4-beta3
 
+- [Revisão de robustez](BETA14_3_ROBUSTNESS.md) com identificação de ciclos em BeFaster, profundidade por thread, `elif` plano, listas largas, inicializadores compactos, troca atômica de fontes e locks, temporários fora do projeto e binários por origem.
+- [Ferramentas da segunda rodada](BETA14_3_EVOLUTION.md) com `--timings`, `check --json`, `deps`, `--no-files`, `smt`, `validate`, `--units`, seleção por produto alcançável, coordenadas UTF-16 e MIR para agregados copiáveis.
+- O parser experimental também decide padrões de match, separadores, prefixos, chamadas, índices e fatias em BeFaster.
+
 - Parser opcional de blocos e prefixos de declarações locais em BeFaster, com [comparação contra a beta2](tests/parser_diff.py).
 - `mir-exec` e `interpret` com verificação de fluxo e execução diferencial de operações escalares e String local.
 - Cache por função no LSP, atualização de dependências observadas e opções `test --audit-selection` e `test --affected`. [Alcance e limites](BETA14_3.md).

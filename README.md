@@ -10,12 +10,16 @@ A [instalação com bfup](INSTALL.md) permite alternar versões sem substituir o
 
 ## Desenvolvimento da 0.1.4-beta3
 
+A [revisão de robustez](BETA14_3_ROBUSTNESS.md) cobre recursão, cadeias de `elif`, listas grandes, proteção de fontes e caminhos de saída. O [guia de ferramentas](BETA14_3_EVOLUTION.md) reúne `check --json`, `--no-files`, `deps`, `validate`, `smt`, `--timings` e `build --release --units`. Consulte os [tempos e custos de cache](benchmarks/beta3/evolution/README.md).
+
 O [relatório da beta3](BETA14_3.md) descreve a migração dos blocos para BeFaster, o interpretador independente de MIR, a reutilização de funções no editor e a seleção experimental de testes. Os pacotes da beta2 continuam disponíveis com os comandos daquela versão. Para experimentar as mudanças locais, compile a árvore atual.
 
 ```sh
 cargo build --locked --release --bin bfster --features body-parser
 target/release/bfster interpret examples/flow.bfster --stats
 target/release/bfster mir-exec examples/flow.bfster
+target/release/bfster check tests/cases/recovery.bfster --json --timings
+target/release/bfster validate tests/cases/guard.bfster --range -10 10
 python3 tests/mir_controls.py
 ```
 
@@ -95,8 +99,8 @@ Com Rust estável, Cargo e um compilador C compatível instalados, execute na ra
 cargo install --path . --locked
 bfster doctor
 bfster check examples/primes.bfster
-bfster build examples/primes.bfster --release
-./.bfster/release/primes
+bfster build examples/primes.bfster --release -o primes
+./primes
 ```
 
 O programa imprime `Primos abaixo de 100` e `25`. Para trabalhar sem instalar, use `cargo build --release --locked` e substitua `bfster` por `./target/release/bfster`. A variável `CC` seleciona o executável do backend, por exemplo `CC=clang`.
@@ -166,7 +170,7 @@ bfster test
 | `bfster expand arquivo.bfster` | Imprime o programa com o Push expandido em blocos explícitos. |
 | `bfster check arquivo.bfster --no-gc` | Recusa usos gerenciados. O mesmo sinalizador funciona com build, run, bench e test. |
 | `bfster check arquivo.bfster` | Analisa sem chamar o backend. Mostra o primeiro erro com linha e coluna. |
-| `bfster build arquivo.bfster -o app` | Gera o executável. Sem `-o`, usa `.bfster/debug/` ou `.bfster/release/`. |
+| `bfster build arquivo.bfster -o app` | Gera o executável. Sem `-o`, imprime o destino em `.bfster/`, separado por origem e perfil na beta3. |
 | `bfster build arquivo.bfster --emit-c` | Imprime o código intermediário em C. |
 | `bfster build arquivo.bfster --incremental` | Reutiliza o binário padrão quando o C gerado, a configuração verificada e o binário permanecem idênticos. |
 | `bfster run arquivo.bfster --stats` | Escreve contadores de memória em JSON no stderr ao terminar normalmente. |
@@ -178,7 +182,7 @@ bfster test
 | `bfster bench arquivo.bfster` | Mede mediana, desvio absoluto mediano e percentil 95. |
 | `bfster run arquivo.bfster -- 10 20` | Compila em diretório temporário e propaga o código de saída do programa. |
 | `bfster test [pasta]` | Executa cada `.bfster` da pasta como programa independente. O padrão é `tests/`. |
-| `bfster fmt arquivo.bfster` | Reindenta e remove espaços finais. Use `--check` para verificar sem gravar. |
+| `bfster fmt arquivo.bfster` | Reindenta e remove espaços finais. Na beta3, preserva as linhas de comentários multilinha. Use `--check` para verificar sem gravar. |
 | `bfster doctor`, `bfster version` | Testa compilação e execução local ou exibe a versão. |
 | `bfster lsp` | Serve o protocolo LSP por entrada e saída padrão. |
 

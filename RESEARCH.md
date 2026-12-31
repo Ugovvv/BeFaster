@@ -1,5 +1,7 @@
 # Blood, Rattle e decisões para a BeFaster
 
+A [investigação da beta3](RESEARCH_BETA3.md) acompanha os caminhos no código dos dois projetos e as decisões derivadas para cache, seleção de testes, análise de efeitos e validação simbólica.
+
 Revisão de 30/12/2026. Foram lidos os projetos [Blood em cde4117](https://github.com/anomalyco/blood/tree/cde4117bc26bf60822c06dd5e7cdaba1f5acfca4) e [Rattle em 3237c14](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56). Blood se apresenta como pré-alfa [MIT](https://github.com/anomalyco/blood/blob/cde4117bc26bf60822c06dd5e7cdaba1f5acfca4/LICENSE). Rattle é uma prévia de pesquisa [Apache 2.0](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/LICENSE) que o autor declara sem manutenção. O escopo da [beta2](BETA14_2.md) permanece o runtime. As implementações locais foram escritas para a BeFaster sem incorporar fontes desses projetos.
 
 **Como ler os dados.** Os números externos são publicados pelos autores. Recalculei razões e contei linhas das tabelas, sem executar as toolchains externas. O [experimento local do GC](benchmarks/beta14_gc/README.md) compara versões da própria BeFaster. Misturar tempo de verificação, vazão de uma biblioteca e tamanho de executável produziria uma classificação enganosa.

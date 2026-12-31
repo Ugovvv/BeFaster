@@ -1,5 +1,7 @@
 # Desempenho da BeFaster
 
+A [segunda rodada da beta3](benchmarks/beta3/evolution/README.md) compara o ciclo de edição, LSP e tempo de recompilação por função. A [revisão posterior](BETA14_3_ROBUSTNESS.md) mede o custo de compilar e executar listas grandes em debug.
+
 O [estudo da 0.1.4-beta2](benchmarks/beta14_gc/README.md) mede 12 cenários de coleta, tempo de processo, retenção e pausas. O [levantamento externo](RESEARCH.md) analisa resultados publicados por Blood e Rattle.
 
 O [estudo da 0.1.4-beta1](benchmarks/beta14/README.md) mede a checagem de fontes em sete cargas contra a 0.1.3. O maior ganho observado foi 9,90× em 4.096 empréstimos sequenciais. A mediana subiu 2,47% no teste de 2.000 funções. A comparação de aplicações abaixo pertence à versão anterior.

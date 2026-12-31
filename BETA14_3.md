@@ -1,5 +1,7 @@
 # BeFaster 0.1.4-beta3 em desenvolvimento
 
+Leia também a [segunda rodada de ferramentas e medições](BETA14_3_EVOLUTION.md) e a [revisão de robustez e autocompilação](BETA14_3_ROBUSTNESS.md). Os números e pendências abaixo são o registro histórico da primeira rodada, até `c4bf0ae`.
+
 A [beta2](BETA14_2.md), commit `18015b6`, é a última prévia distribuída. Este relatório descreve o código em desenvolvimento. As medições locais usam Linux x86-64. As ferramentas novas precisam ser compiladas a partir do repositório. Os pacotes e o número de versão ainda pertencem à beta2.
 
 | Etapa | Entregue | Pendente antes de encerrar |
