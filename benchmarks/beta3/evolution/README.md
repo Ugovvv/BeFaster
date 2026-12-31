@@ -56,3 +56,15 @@ taskset -c 2 python3 benchmarks/beta3/phases.py "$BF"
 taskset -c 2 python3 benchmarks/beta3/editor.py "$BASE" "$BF"
 taskset -c 2 python3 benchmarks/beta3/units.py "$BF"
 ```
+
+## Conferência após a revisão de robustez
+
+A revisão `f29d059` foi recompilada com a mesma feature e medida após a suíte local. O [estudo de listas](../../../BETA14_3_ROBUSTNESS.md) tem [execução inicial](literals-10k.json) e [repetição](literals-repeat.json) próprias para isolar a mudança de emissão.
+
+| Protocolo | Referência p50 / p95 | Candidata p50 / p95 |
+|---|---:|---:|
+| [Edição, 600 funções](build-f29d059.json) | [Base repetida](edit-repeat.json) 50,911 / 83,830 | 51,594 / 59,246 |
+| [LSP com intercalação](editor-f29d059.json) | 6,619 / 7,351 | 3,439 / 4,500 |
+| [Edição, 33 funções alcançáveis](units-f29d059.json) | incremental 104,808 / 121,204 | units 61,282 / 67,336 |
+
+No primeiro cenário a mediana ficou ligeiramente acima da repetição da base. A meta de p95 abaixo de 100 ms permaneceu satisfeita. O p99 foi 71,118 ms. Sem alterações, 2,679 / 3,194 ms. O cenário com 33 funções compara dois modos do mesmo compilador. Na primeira compilação, uma amostra por modo, foram 100,64 ms com incremental e 875,85 ms com units. Nas edições seguintes, 32 dos 33 objetos reaproveitados reduziram a mediana em 41,5%. Esta sessão exigiria aproximadamente 18 edições equivalentes para amortizar a diferença. O modo convencional passou de 100 ms no p95 nesse programa. Para isolar a estratégia de cache de outras alterações, use o mesmo binário para ambos os modos.
