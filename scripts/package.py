@@ -16,8 +16,8 @@ binary = root/"target/release/bfster"
 extension = root/f"editors/vscode/befaster-{version}.vsix"
 assert subprocess.check_output([binary, "--version"], text=True).strip() == "bfster "+version
 with zipfile.ZipFile(extension) as z:
-    assert json.loads(z.read("extension/package.json"))["version"] == version
-    assert b"Microsoft.VisualStudio.Code.PreRelease" not in z.read("extension.vsixmanifest")
+    assert json.loads(z.read("extension/package.json"))["version"] == version.split("-")[0]
+    assert (b"Microsoft.VisualStudio.Code.PreRelease" in z.read("extension.vsixmanifest")) == ("-" in version)
     for icon in ["bfster.svg", "extension.png"]:
         assert z.read("extension/icons/"+icon) == (root/"editors/vscode/icons"/icon).read_bytes()
 out = root/"target/dist"
@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(dir=out) as temp:
     with tarfile.open(tmp, "w:gz") as tar:
         tar.add(binary, arcname=name+"/bin/bfster")
         tar.add(extension, arcname=name+"/editors/vscode/"+extension.name)
-        for pattern in ("*.md","LICENSE","Cargo.*","src/**/*","std/*","examples/*","tests/**/*",
+        for pattern in ("*.md","LICENSE","Cargo.*","build.rs","releases.json","compiler/*","scripts/*","src/**/*","std/*","examples/*","tests/**/*",
                         "benchmarks/**/*","DECISIONS/*","editors/vscode/README.md","editors/vscode/icons/*"):
             for f in sorted(root.glob(pattern)):
                 if f.is_file() and not f.is_symlink() and not {".bfster","__pycache__"}.intersection(f.parts):

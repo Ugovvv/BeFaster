@@ -6,7 +6,7 @@
   "scripts": {
     "build": "esbuild extension.js --bundle --platform=node --external:vscode --outfile=out/extension.js",
     "vscode:prepublish": "npm run build",
-    "package": "vsce package --pre-release --out befaster-0.1.4-beta3.vsix --no-dependencies --allow-missing-repository",
+    "package": "vsce package --pre-release --out befaster-0.1.4-beta3.1.vsix --no-dependencies --allow-missing-repository",
     "test": "npm run build && bash test.sh"
   },
   "keywords": [],
