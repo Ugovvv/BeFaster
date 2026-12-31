@@ -1,6 +1,7 @@
 const vscode = require('vscode');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs/promises');
 const { execFileSync } = require('node:child_process');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -35,5 +36,19 @@ exports.run = async () => {
         assert.equal(await run('befaster.' + action), 0);
     }
     assert.equal(execFileSync(path.join(cwd, '.bfster/debug/main'), {encoding:'utf8'}), '42\n');
+    // The importer remains open and unchanged throughout both disk edits.
+    const leaf = path.join(cwd, 'src/leaf.bfster');
+    await fs.writeFile(leaf, 'fn n():i32{ret 1}');
+    await fs.writeFile(path.join(cwd, 'src/middle.bfster'),
+        'use local::leaf\nfn get():i32{ret leaf::n()}');
+    await replace('use local::middle\nfn main(){@::out(middle::get())}');
+    const definition = await run('vscode.executeDefinitionProvider', doc.uri, new vscode.Position(1, 26));
+    assert.equal(path.basename(definition[0].uri.fsPath), 'middle.bfster');
+    await fs.writeFile(leaf, 'fn n():i64{ret 1}');
+    for (let i=0; i<100 && !errors().length; i++) await wait(100);
+    assert.match(errors()[0]?.message || '', /i32/);
+    await fs.writeFile(leaf, 'fn n():i32{ret 2}');
+    for (let i=0; i<100 && errors().length; i++) await wait(100);
+    assert.equal(errors().length, 0);
     console.log('BeFaster VS Code OK');
 };
