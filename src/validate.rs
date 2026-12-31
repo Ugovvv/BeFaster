@@ -39,13 +39,16 @@ pub fn run(
     before: &Image,
     program: &mut Program,
     source: &str,
-    range: Option<(i32, i32)>,
-    budget: u64,
+    options: &super::Options,
 ) -> Result<u8> {
-    let (lo, hi) = range.unwrap_or((-16, 16));
+    let budget = options.steps.unwrap_or(1_000_000);
+    let (lo, hi) = options.range.unwrap_or((-16, 16));
     if lo > hi || i64::from(hi) - i64::from(lo) >= 1024 {
         return Err("use --range INÍCIO FIM com 1 a 1024 entradas i32".into());
     }
+    let debug_c = options
+        .native
+        .then(|| bfster::backend::emit(program, source, false));
     for f in &mut program.functions {
         fold::optimize(&mut f.body);
     }
@@ -53,6 +56,34 @@ pub fn run(
         Ok(image) => image,
         Err(LowerError::Invalid(msg) | LowerError::Unsupported(msg)) => return Err(msg.into()),
     };
+    let mut engines = vec!["mir", "mir-fold"];
+    let mut native = None;
+    if options.native || options.x64 {
+        let mut suite = super::validate_native::Engines::new()?;
+        if options.x64 {
+            for (name, image) in [("x64-debug", before), ("x64-release", &after)] {
+                let assembly = match image.linux_x64() {
+                    Ok(asm) => asm,
+                    Err(reason) => {
+                        println!(
+                            "{}",
+                            json!({"status":"unsupported","engine":name,"reason":reason})
+                        );
+                        return Ok(2);
+                    }
+                };
+                suite.add_asm(name, &assembly)?;
+            }
+        }
+        if let Some(code) = debug_c {
+            suite.add_c(&code, false)?;
+            suite.add_c(&bfster::backend::emit(program, source, true), true)?;
+        }
+        native = Some(suite);
+    }
+    if let Some(suite) = &native {
+        engines.extend(suite.names());
+    }
     let mut traps = 0;
     let mut first = None;
     for x in lo..=hi {
@@ -72,16 +103,33 @@ pub fn run(
                 );
                 return Ok(1);
             }
-            Ok((a, _)) if a["result"]["trap"].is_string() => {
-                traps += 1;
-                first.get_or_insert_with(|| json!({"arg0":x,"observed":a}));
+            Ok((a, _)) => {
+                if let Some(suite) = &native {
+                    match suite.compare(x, &a) {
+                        Ok(None) => {}
+                        Ok(Some(diff)) => {
+                            println!("{diff}");
+                            return Ok(1);
+                        }
+                        Err(err) => {
+                            println!(
+                                "{}",
+                                json!({"status":"inconclusive","arg0":x,"reason":err.to_string()})
+                            );
+                            return Ok(3);
+                        }
+                    }
+                }
+                if a["result"]["trap"].is_string() {
+                    traps += 1;
+                    first.get_or_insert_with(|| json!({"arg0":x,"observed":a}));
+                }
             }
-            _ => (),
         }
     }
     println!(
         "{}",
-        json!({"status":"equivalent_on_range","min":lo,"max":hi,"cases":i64::from(hi)-i64::from(lo)+1,"traps":traps,"first_trap":first})
+        json!({"status":"equivalent_on_range","engines":engines,"min":lo,"max":hi,"cases":i64::from(hi)-i64::from(lo)+1,"traps":traps,"first_trap":first})
     );
     Ok(0)
 }

@@ -56,28 +56,7 @@ pub fn build(
     };
     let obj = tmp.path().join("code.o");
     let bin = tmp.path().join("app");
-    trace.enter("assemble");
-    let mut assembler = Command::new("as")
-        .args(["--64", "-o"])
-        .arg(&obj)
-        .arg("-")
-        .stdin(Stdio::piped())
-        .spawn()?;
-    let write = assembler.stdin.take().unwrap().write_all(code.as_bytes());
-    if !assembler.wait()?.success() {
-        return Err("falha de montagem x64".into());
-    }
-    write?;
-    trace.enter("link");
-    if !Command::new("ld")
-        .args(["-m", "elf_x86_64", "-static", "-z", "noexecstack", "-o"])
-        .arg(&bin)
-        .arg(obj)
-        .status()?
-        .success()
-    {
-        return Err("link x64 falhou".into());
-    }
+    assemble(&code, &obj, &bin, trace)?;
     if run {
         return Ok(Command::new(bin)
             .args(&opts.args)
@@ -89,4 +68,30 @@ pub fn build(
     fs::rename(bin, output)?;
     println!("{}", output.display());
     Ok(0)
+}
+
+pub(super) fn assemble(code: &str, obj: &Path, bin: &Path, trace: &mut Trace) -> Result<()> {
+    trace.enter("assemble");
+    let mut assembler = Command::new("as")
+        .args(["--64", "-o"])
+        .arg(obj)
+        .arg("-")
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let write = assembler.stdin.take().unwrap().write_all(code.as_bytes());
+    if !assembler.wait()?.success() {
+        return Err("falha de montagem x64".into());
+    }
+    write?;
+    trace.enter("link");
+    if !Command::new("ld")
+        .args(["-m", "elf_x86_64", "-static", "-z", "noexecstack", "-o"])
+        .arg(bin)
+        .arg(obj)
+        .status()?
+        .success()
+    {
+        return Err("link x64 falhou".into());
+    }
+    Ok(())
 }

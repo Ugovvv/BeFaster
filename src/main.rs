@@ -4,6 +4,7 @@ mod selection;
 #[cfg(target_os = "linux")]
 mod units;
 mod validate;
+mod validate_native;
 mod x64;
 use bfster::{analyze_traced, backend, diagnostic, fold};
 use std::{
@@ -25,7 +26,7 @@ const HELP: &str = "bfster — BeFaster
   bfster check [ARQUIVO.bfster] [--cache] [--no-files] [--json] [--timings]
   bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units [--batch N] [--jobs N] | --x64 | --emit-asm] [--timings]
   bfster smt [ARQUIVO.bfster] [--function NOME] [--range MIN MAX] [--returns MIN MAX]
-  bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM] [--steps N]
+  bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM] [--steps N] [--native] [--x64]
   bfster interpret [ARQUIVO.bfster] [--stats] [--steps N] [-- ARG...]
   bfster run [ARQUIVO.bfster] [--release] [--x64] [--stats] [-- ARG...]
   bfster bench [ARQUIVO.bfster] [--runs N] [--goal-ms MS] [--expect LINHA] [--json] [-- ARG...]
@@ -72,6 +73,7 @@ struct Options {
     batch: Option<usize>,
     jobs: Option<usize>,
     cache: bool,
+    native: bool,
     x64: bool,
     assembly: bool,
     verify: bool,
@@ -148,7 +150,8 @@ fn cli() -> Result<u8> {
                     selection::Mode::Audit
                 });
             }
-            "--x64" if matches!(cmd, "build" | "run") => options.x64 = true,
+            "--native" if cmd == "validate" => options.native = true,
+            "--x64" if matches!(cmd, "build" | "run" | "validate") => options.x64 = true,
             "--emit-asm" if cmd == "build" => {
                 options.x64 = true;
                 options.assembly = true;
@@ -532,13 +535,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             }
         };
         if cmd == "validate" {
-            return validate::run(
-                &image,
-                &mut program,
-                &src,
-                options.range,
-                options.steps.unwrap_or(1_000_000),
-            );
+            return validate::run(&image, &mut program, &src, options);
         }
         if cmd == "smt" {
             let root = if let Some(name) = &options.function {
