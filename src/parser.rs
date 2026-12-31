@@ -1,3 +1,5 @@
+#[cfg(feature = "body-parser")]
+mod binding;
 mod headers;
 use crate::{Result, lexer::Token};
 use headers::{Header, Mode};
@@ -198,6 +200,7 @@ impl Parser {
             Err(self.cur().err("esperava identificador"))
         }
     }
+    #[cfg(not(feature = "body-parser"))]
     fn type_name(&mut self) -> Result<Token> {
         let pos = self.cur().pos;
         let prefix = if self.eat("&") {
@@ -290,6 +293,9 @@ impl Parser {
                 }
                 Ok(Stmt::Match(value, arms))
             }
+            #[cfg(feature = "body-parser")]
+            "val" | "mut" | "const" => self.binding(),
+            #[cfg(not(feature = "body-parser"))]
             "val" | "mut" | "const" => {
                 self.take();
                 let id = self.ident()?;

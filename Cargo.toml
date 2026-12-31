@@ -8,6 +8,7 @@ description = "Compilador nativo e ferramentas de desenvolvimento da BeFaster"
 
 [features]
 reference-core = []
+body-parser = []
 
 [dependencies]
 serde_json = "1.0.157"

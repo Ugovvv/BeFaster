@@ -15,7 +15,7 @@ pub(super) struct Header {
     pub members: Vec<(Token, Option<Token>)>,
     pub result: Option<Token>,
 }
-fn code(t: &Token) -> i32 {
+pub(super) fn code(t: &Token) -> i32 {
     match t.text.as_str() {
         "" => 0,
         "Vec" => 2,

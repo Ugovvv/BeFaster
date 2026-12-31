@@ -61,6 +61,12 @@ impl Snapshot {
             key.extend_from_slice(s)
         };
         field(env!("CARGO_PKG_VERSION").as_bytes());
+        // An experimental compiler can have the same release number as the
+        // stable parser. Never let the early hit skip a different frontend.
+        #[cfg(feature = "body-parser")]
+        field(b"body-parser:bindings-v1");
+        #[cfg(feature = "reference-core")]
+        field(b"reference-core");
         field(&toolchain()?);
         field(env::current_dir()?.as_os_str().as_encoded_bytes());
         field(&[release as u8]);

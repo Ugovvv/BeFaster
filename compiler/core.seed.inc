@@ -886,3 +886,69 @@ v_i+=2;
 }
 return v_n;
 }
+int32_t bfcore_binding(Array v_tokens,int32_t v_allow_try,Array v_plan){
+seed_at(v_plan,0)=0;
+seed_at(v_plan,1)=0;
+seed_at(v_plan,2)=0;
+seed_at(v_plan,3)=0;
+if(seed_at(v_tokens,0)!=1&&seed_at(v_tokens,0)!=2){
+return -1;
+}
+__auto_type v_i=1;
+__auto_type v_joined=false;
+if(seed_at(v_tokens,v_i)==8){
+v_i+=1;
+seed_at(v_plan,1)=v_i;
+if(seed_at(v_tokens,v_i)==11){
+v_i+=1;
+if(seed_at(v_tokens,v_i)==3){
+v_i+=1;
+}
+}
+seed_at(v_plan,0)=v_i;
+if(seed_at(v_tokens,v_i)!=1&&seed_at(v_tokens,v_i)!=2){
+return -1;
+}
+__auto_type v_vector=seed_at(v_tokens,v_i)==2;
+v_i+=1;
+if(v_vector&&seed_at(v_tokens,v_i)==14){
+v_i+=1;
+seed_at(v_plan,0)=v_i;
+if(seed_at(v_tokens,v_i)!=1&&seed_at(v_tokens,v_i)!=2){
+return -1;
+}
+v_i+=1;
+seed_at(v_plan,0)=v_i;
+v_joined=seed_at(v_tokens,v_i)==19;
+if(!v_joined&&seed_at(v_tokens,v_i)!=15){
+return -15;
+}
+v_i+=1;
+}
+if(!v_joined&&seed_at(v_tokens,v_i)==12){
+v_i+=1;
+seed_at(v_plan,0)=v_i;
+if(seed_at(v_tokens,v_i)!=13){
+return -13;
+}
+v_i+=1;
+}
+seed_at(v_plan,2)=v_i;
+}
+if(!v_joined){
+seed_at(v_plan,0)=v_i;
+if(seed_at(v_tokens,v_i)!=17){
+return -17;
+}
+v_i+=1;
+}
+if(seed_at(v_tokens,v_i)==18){
+seed_at(v_plan,0)=v_i;
+if(v_allow_try==0||seed_at(v_plan,1)!=0){
+return -18;
+}
+seed_at(v_plan,3)=1;
+v_i+=1;
+}
+return v_i;
+}

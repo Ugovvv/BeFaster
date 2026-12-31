@@ -695,7 +695,70 @@ fn api(s: Bytes, spans: &i32[], rows: &mut i32[]): i32:
         i += 2
     ret n
 
+// Local declaration after val, mut or const. Classes 0..15 match declaration.
+// 17 = equals, 18 = try, 19 = the combined Vec terminator and equals.
+// The caller supplies a sentinel and four slots: error position, type start,
+// type end (exclusive), and whether the initializer propagates a Result.
+// Return the initializer's first token. Never look past the EOF sentinel.
+fn binding(tokens: &i32[], allow_try: i32, plan: &mut i32[]): i32:
+    plan[0] = 0
+    plan[1] = 0
+    plan[2] = 0
+    plan[3] = 0
+    if tokens[0] != 1 && tokens[0] != 2:
+        ret -1
+    mut i = 1
+    mut joined = false
+    if tokens[i] == 8:
+        i += 1
+        plan[1] = i
+        if tokens[i] == 11:
+            i += 1
+            if tokens[i] == 3:
+                i += 1
+        plan[0] = i
+        if tokens[i] != 1 && tokens[i] != 2:
+            ret -1
+        val vector = tokens[i] == 2
+        i += 1
+        if vector && tokens[i] == 14:
+            i += 1
+            plan[0] = i
+            if tokens[i] != 1 && tokens[i] != 2:
+                ret -1
+            i += 1
+            plan[0] = i
+            joined = tokens[i] == 19
+            if !joined && tokens[i] != 15:
+                ret -15
+            i += 1
+        if !joined && tokens[i] == 12:
+            i += 1
+            plan[0] = i
+            if tokens[i] != 13:
+                ret -13
+            i += 1
+        plan[2] = i
+    if !joined:
+        plan[0] = i
+        if tokens[i] != 17:
+            ret -17
+        i += 1
+    if tokens[i] == 18:
+        plan[0] = i
+        if allow_try == 0 || plan[1] != 0:
+            ret -18
+        plan[3] = 1
+        i += 1
+    ret i
+
 fn main():
+    val local = [1, 8, 2, 14, 1, 19, 12, 0]
+    val attempt = [1, 17, 18, 1, 0]
+    mut plan = [0; 4]
+    assert(binding(&local, 1, &mut plan) == 6 && plan[1] == 2 && plan[2] == 6)
+    assert(binding(&attempt, 0, &mut plan) == -18 && plan[0] == 2)
+    assert(binding(&attempt, 1, &mut plan) == 3 && plan[3] == 1)
     mut graph = [2, 2, -1, 1, 1, 0, 2, 1]
     val edges = [0, -1, 0, 0]
     mut sorted = [0; 2]

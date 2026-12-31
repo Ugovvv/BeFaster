@@ -28,6 +28,8 @@ fn output(s: &mut [i32]) -> Array {
 unsafe extern "C" {
     fn bfcore_assemble(spans: Array, events: Array, size: i32, stream: Array) -> i32;
     fn bfcore_type_order(nodes: Array, edges: Array, order: Array) -> i32;
+    #[cfg(feature = "body-parser")]
+    fn bfcore_binding(tokens: Array, allow_try: i32, plan: Array) -> i32;
     fn bfcore_declaration(tokens: Array, mode: i32, rows: Array) -> i32;
     fn bfcore_layout(tokens: Array, events: Array, stack: Array) -> i32;
     fn bfcore_postfix(powers: Array, out: Array) -> i32;
@@ -58,6 +60,11 @@ pub(crate) fn assemble(spans: &[i32], events: &[i32], size: i32, stream: &mut [i
 pub(crate) fn type_order(nodes: &mut [i32], edges: &[i32], order: &mut [i32]) -> i32 {
     debug_assert_eq!(nodes.len(), 4 * order.len());
     unsafe { bfcore_type_order(output(nodes), array(edges), output(order)) }
+}
+#[cfg(feature = "body-parser")]
+pub(crate) fn binding(tokens: &[i32; 13], allow_try: bool, plan: &mut [i32; 4]) -> i32 {
+    debug_assert_eq!(tokens.last(), Some(&0));
+    unsafe { bfcore_binding(array(tokens), i32::from(allow_try), output(plan)) }
 }
 pub(crate) fn declaration(tokens: &[i32], mode: i32, rows: &mut [i32]) -> i32 {
     debug_assert_eq!(tokens.last(), Some(&0));
