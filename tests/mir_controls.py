@@ -11,6 +11,12 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 CASES = [
     # name, source, status, stdout, drops or expected diagnostic, optional argv
+    ("cycle", (ROOT/"tests/cycles.bfster").read_text(), 0, b"", 2),
+    ("adopt", (ROOT/"tests/hybrid.bfster").read_text(), 0, b"", 4),
+    ("trim", (ROOT/"tests/trim14.bfster").read_text(), 0, b"", 4771),
+    ("pool", (ROOT/"tests/tasks.bfster").read_text(), 0, b"", 2),
+    ("full", "fn fail(x:i32):i32{ret 1/x} fn main(){val ch=@::channel(1);assert(@::send(ch,2));assert(!@::spawn(ch,0,fail));@::out(@::await(ch))}",0,b"2\n",1),
+    ("expired", "fn weak():Weak{val a=@::gc(1);ret @::weak(a)} fn main(){val w=weak();@::collect();val n=@::upgrade(w)}",101,b"","referência fraca expirada"),
     ("records", (ROOT/"tests/records.bfster").read_text(), 0, b"", 1),
     ("owned-result", (ROOT/"tests/cases/relay.bfster").read_text(), 0, b"", 2),
     ("views", (ROOT/"tests/views.bfster").read_text(), 0, b"", 4),
@@ -92,6 +98,10 @@ def compare(bf, root, source, expected=None, args=()):
         raise RuntimeError((check, mir))
     for mode in ("debug", "release"):
         native = run(bf, root / mode, mode, args)
+        if native.stderr.startswith(b"{") and mir.stderr.startswith(b"{"):
+            for metric in ("collections", "reclaimed"):
+                if json.loads(native.stderr)[metric] != json.loads(mir.stderr)[metric]:
+                    raise RuntimeError((metric, mir, native))
         if observable(native) != result:
             raise RuntimeError((mir, native))
     if expected is not None:
@@ -117,15 +127,13 @@ def corpus(bf, root):
     # into a silently skipped case. Keep exclusions tied to named examples.
     outside = {p.read_text(encoding="utf-8") for p in (ROOT / "examples").glob("*.bfster")
                if p.stem in {
-                   "borrow_paths", "gc_pressure", "handoff", "histogram",
-                   "library", "moving_average", "network",
-                   "normalize", "numbers", "parallel_filter", "parallel_primes", "reserve",
-                   "shared_dag", "sort", "telemetry", "tree", "weak_cache",
+                   "borrow_paths", "library", "moving_average", "normalize", "numbers",
+                   "parallel_filter", "parallel_primes", "sort", "telemetry",
                }}
     # These previously unsupported examples have large default CLI workloads.
     # Use a fixed explicit input under the ordinary one-million-step budget.
     bounded = {(ROOT / "examples" / f"{name}.bfster").read_text()
-               for name in ("merge_sort", "sieve", "reserve")}
+               for name in ("merge_sort", "sieve", "reserve", "gc_pressure")}
     for index, source in enumerate(inputs):
         expected = None
         loop = re.search(r"val n = (\d+).*mut sum = 0.*if k % (\d+) < (\d+)", source, re.S)

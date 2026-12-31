@@ -40,6 +40,12 @@ impl Image {
                     | (Ty::Text, Value::Text(_)) => true,
                     _ => false,
                 },
+                Service(d, name, args) => {
+                    let (params, ret) = services::signature(name).ok_or("serviço desconhecido")?;
+                    t(d)? == ret
+                        && params.len() == args.len()
+                        && args.iter().zip(params).all(|(r, &ty)| t(r) == Ok(ty))
+                }
                 Array(d, args, n) => {
                     let item = element(d)?;
                     args.iter().all(|r| t(r) == Ok(item))
@@ -106,7 +112,7 @@ impl Image {
                 Length(d, s, _) => t(s)? == Ty::Text && t(d)? == Ty::I32,
                 Move(d, s) => s != d && owned(t(d)?) && t(s)? == t(d)?,
                 Acquire(d, s) => t(d)? == Ty::Text && t(s)? == Ty::Text && s != d,
-                DropIfLive(r) => owned(t(r)?),
+                DropIfLive(r) => owned(t(r)?) || matches!(t(r)?, Ty::Channel | Ty::Gc),
                 Not(d, s) => t(d)? == Ty::Bool && t(s)? == Ty::Bool,
                 Binary(d, op, a, b) => {
                     t(a)? == t(b)?
@@ -183,6 +189,13 @@ impl Image {
                 };
                 match &f.code.get(pc).ok_or("fim sem retorno")?.op {
                     Const(d, _) => ready[*d] = true,
+                    Service(d, name, args) => {
+                        args.iter().try_for_each(read)?;
+                        if name == "adopt" {
+                            ready[args[0]] = false;
+                        }
+                        ready[*d] = true;
+                    }
                     Variant(d, _, src) => {
                         if let Some(r) = src {
                             read(r)?;

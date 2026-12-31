@@ -27,7 +27,7 @@ fn observe(image: &Image, arg: i32) -> Result<serde_json::Value> {
     let mut out = Output::default();
     let outcome = match image.run(&[arg.to_string()], &mut out, 1_000_000) {
         Ok(r) => {
-            json!({"exit":r.status,"allocations":r.allocations,"drops":r.drops,"live_bytes":r.live_bytes})
+            json!({"exit":r.status,"allocations":r.allocations,"drops":r.drops,"live_bytes":r.live_bytes,"collections":r.collections,"reclaimed":r.reclaimed})
         }
         Err(Failure::Trap(line, reason)) => json!({"trap":reason,"line":line}),
         Err(other) => return Err(format!("{other:?}").into()),

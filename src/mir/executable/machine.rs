@@ -10,6 +10,8 @@ pub struct Report {
     pub allocations: usize,
     pub drops: usize,
     pub live_bytes: usize,
+    pub collections: usize,
+    pub reclaimed: usize,
 }
 #[derive(Debug)]
 pub enum Failure {
@@ -169,6 +171,7 @@ impl Image {
         budget: u64,
     ) -> Result<Report, Failure> {
         let mut elements = 8_000_000;
+        let mut model = services::Model::default();
         let mut report = Report::default();
         let mut frames = vec![Frame::new(&self.functions[&self.main], 0)];
         let mut slots = frames[0].values.len();
@@ -185,6 +188,19 @@ impl Image {
             let v = &mut frame.values;
             let sizes = &mut frame.sizes;
             match op {
+                Op::Service(d, name, args) => {
+                    let value = model.invoke(name, args, v, *line, &mut report)?;
+                    if name == "adopt" {
+                        sizes[args[0]] = Owned::default();
+                        v[args[0]] = Value::Unit;
+                    } else if name == "take_text" {
+                        sizes[*d] = Owned {
+                            bytes: value.text()?.len() + 1,
+                            allocations: 1,
+                        };
+                    }
+                    v[*d] = value;
+                }
                 Op::Const(d, x) => v[*d] = x.clone(),
                 Op::Array(d, items, n) => {
                     let buf = buffers::Buffer::new(
@@ -322,6 +338,7 @@ impl Image {
                         } else {
                             result.int()? as u8
                         };
+                        model.finish(&mut report)?;
                         return Ok(report);
                     }
                 }
@@ -364,6 +381,7 @@ impl Image {
                     v[*d] = std::mem::replace(&mut v[*s], Value::Unit);
                 }
                 Op::DropIfLive(r) => {
+                    model.drop_local(&v[*r], &mut report)?;
                     sizes[*r].release(&mut report);
                     v[*r] = Value::Unit;
                 }

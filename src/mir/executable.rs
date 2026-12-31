@@ -4,6 +4,7 @@ use crate::hir::{Block, Elem, Expr, Id, Kind, Literal, Program, Stmt, Type};
 use std::{collections::BTreeMap, rc::Rc};
 mod buffers;
 mod machine;
+mod services;
 mod smt;
 mod verify;
 mod x64;
@@ -18,6 +19,9 @@ enum Ty {
     I64,
     Bool,
     Text,
+    Gc,
+    Weak,
+    Channel,
     Buffer(Elem),
     Record(usize),
     Unit,
@@ -29,6 +33,9 @@ fn ty(t: Type) -> Result<Ty, String> {
         Type::Vector(elem) | Type::Array(elem) | Type::View(elem, _) if elem != Elem::F64 => {
             Ty::Buffer(elem)
         }
+        Type::Gc => Ty::Gc,
+        Type::Weak => Ty::Weak,
+        Type::Channel => Ty::Channel,
         Type::I64 => Ty::I64,
         Type::Bool => Ty::Bool,
         Type::Str | Type::Borrow | Type::Owned => Ty::Text,
@@ -42,6 +49,11 @@ enum Value {
     Int(i64),
     Bool(bool),
     Text(Rc<str>),
+    Handle(usize),
+    Channel(
+        Rc<std::cell::RefCell<std::collections::VecDeque<i64>>>,
+        usize,
+    ),
     Buffer(buffers::Buffer),
     Record(Rc<[Value]>),
     Variant(usize, Rc<Value>),
@@ -52,6 +64,7 @@ enum Value {
 enum Op {
     Const(Reg, Value),
     Copy(Reg, Reg),
+    Service(Reg, String, Vec<Reg>),
     Array(Reg, Vec<Reg>, Option<Reg>),
     Slice(Reg, Reg, Reg, Reg),
     Count(Reg, Reg, bool),
@@ -251,6 +264,20 @@ impl Builder<'_> {
             {
                 Op::Length(r, self.expr(&items[0])?, *name == "text_chars")
             }
+            Kind::Builtin(name, items) if services::signature(name).is_some() => {
+                Op::Service(r, name.clone(), self.args(items)?)
+            }
+            Kind::Parallel(id, args, name) if name == "spawn" => {
+                let channel = self.expr(&args[0])?;
+                let x = self.expr(&args[1])?;
+                self.emit(e.pos, Op::Service(r, "task_space".into(), vec![channel]));
+                let skip = self.emit(e.pos, Op::Branch(r, false, 0));
+                let y = self.reg(Ty::I32);
+                self.emit(e.pos, Op::Call(y, *id, vec![x]));
+                self.emit(e.pos, Op::Service(r, "task_send".into(), vec![channel, y]));
+                self.patch(skip);
+                return Ok(r);
+            }
             Kind::Local(id) => Op::Copy(r, self.lookup(*id)?),
             Kind::Unary(op, x) if op == "!" => Op::Not(r, self.expr(x)?),
             Kind::Unary(op, x) if op == "-" => {
@@ -306,6 +333,14 @@ impl Builder<'_> {
         let depth = self.owners.len();
         for s in body {
             match s {
+                Stmt::Adopt(id, src, pos) => {
+                    let x = self.lookup(*src)?;
+                    let tmp = self.reg(Ty::Gc);
+                    let d = self.local(*id, Ty::Gc);
+                    self.emit(*pos, Op::Service(tmp, "adopt".into(), vec![x]));
+                    self.emit(*pos, Op::Service(d, "root".into(), vec![tmp]));
+                    self.owners.push(d);
+                }
                 Stmt::Array(id, elem, items, count) => {
                     let args = self.args(items)?;
                     let n = count.as_ref().map(|v| self.expr(v)).transpose()?;
@@ -355,7 +390,13 @@ impl Builder<'_> {
                     } else {
                         self.lookup(*id)?
                     };
-                    if matches!(e.ty, Type::Owned | Type::Record(_, true)) {
+                    if e.ty == Type::Gc {
+                        self.owners.push(dst);
+                        self.emit(e.pos, Op::Service(dst, "root".into(), vec![src]));
+                    } else if e.ty == Type::Channel {
+                        self.owners.push(dst);
+                        self.emit(e.pos, Op::Copy(dst, src));
+                    } else if matches!(e.ty, Type::Owned | Type::Record(_, true)) {
                         self.owners.push(dst);
                         self.emit(e.pos, Op::Move(dst, src));
                     } else {
@@ -480,6 +521,7 @@ impl Image {
             .values()
             .flat_map(|f| &f.code)
             .all(|i| match i.op {
+                Op::Service(..) => false,
                 Op::Const(..)
                 | Op::Array(..)
                 | Op::Slice(..)

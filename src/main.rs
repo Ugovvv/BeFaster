@@ -548,8 +548,13 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             Ok(report) => {
                 if options.stats {
                     eprintln!(
-                        r#"{{"engine":"mir","steps":{},"allocations":{},"drops":{},"live_bytes":{}}}"#,
-                        report.steps, report.allocations, report.drops, report.live_bytes
+                        r#"{{"engine":"mir","steps":{},"allocations":{},"drops":{},"live_bytes":{},"collections":{},"reclaimed":{}}}"#,
+                        report.steps,
+                        report.allocations,
+                        report.drops,
+                        report.live_bytes,
+                        report.collections,
+                        report.reclaimed
                     );
                 }
                 Ok(report.status)
