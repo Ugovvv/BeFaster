@@ -23,9 +23,9 @@ impl Write for Output {
     }
 }
 
-fn observe(image: &Image, arg: i32) -> Result<serde_json::Value> {
+fn observe(image: &Image, arg: i32, budget: u64) -> Result<serde_json::Value> {
     let mut out = Output::default();
-    let outcome = match image.run(&[arg.to_string()], &mut out, 1_000_000) {
+    let outcome = match image.run(&[arg.to_string()], &mut out, budget) {
         Ok(r) => {
             json!({"exit":r.status,"allocations":r.allocations,"drops":r.drops,"live_bytes":r.live_bytes,"collections":r.collections,"reclaimed":r.reclaimed})
         }
@@ -40,6 +40,7 @@ pub fn run(
     program: &mut Program,
     source: &str,
     range: Option<(i32, i32)>,
+    budget: u64,
 ) -> Result<u8> {
     let (lo, hi) = range.unwrap_or((-16, 16));
     if lo > hi || i64::from(hi) - i64::from(lo) >= 1024 {
@@ -55,7 +56,7 @@ pub fn run(
     let mut traps = 0;
     let mut first = None;
     for x in lo..=hi {
-        let pair = observe(before, x).and_then(|a| Ok((a, observe(&after, x)?)));
+        let pair = observe(before, x, budget).and_then(|a| Ok((a, observe(&after, x, budget)?)));
         match pair {
             Err(error) => {
                 println!(

@@ -7,6 +7,14 @@ use std::collections::{BTreeSet, VecDeque};
 pub(super) fn signature(name: &str) -> Option<(&'static [Ty], Ty)> {
     use Ty::*;
     let sig: (&'static [Ty], Ty) = match name {
+        "reduce_bounds" => (&[I32, I32, I32], Unit),
+        "reduce_count" => (&[I32, Bool], I32),
+        "reduce_all" | "reduce_any" => (&[Bool, Bool], Bool),
+        "reduce_sum" => (&[I64, I32], I64),
+        "text_concat" => (&[Text, Text], Text),
+        "text_words" => (&[Text], I32),
+        "text_byte" => (&[Text, I32], I32),
+        "text_contains" | "text_starts" | "text_ends" => (&[Text, Text], Bool),
         "gc" => (&[I32], Gc),
         "adopt" => (&[Text], Gc),
         "root" => (&[Gc], Gc),
@@ -153,6 +161,46 @@ impl Model {
         let integer = |n: usize| Value::Int(n as i64);
         let mut result = Value::Unit;
         match name {
+            "reduce_bounds" => {
+                if !(1..=64).contains(&num(2)?) {
+                    return Err(Trap(line, "esperava 1 a 64 threads"));
+                }
+                if num(1)? - num(0)? > i32::MAX as i64 {
+                    return Err(Trap(line, "intervalo paralelo grande demais"));
+                }
+            }
+            "reduce_count" => result = Value::Int(num(0)? + i64::from(arg(1).boolean()?)),
+            "reduce_sum" => result = Value::Int(num(0)? + num(1)?),
+            "reduce_all" => result = Value::Bool(arg(0).boolean()? && arg(1).boolean()?),
+            "reduce_any" => result = Value::Bool(arg(0).boolean()? || arg(1).boolean()?),
+            "text_concat" => {
+                let (a, b) = (arg(0).text()?, arg(1).text()?);
+                if a.len() + b.len() > 16 * 1024 * 1024 {
+                    return Err(Limit("tamanho do texto"));
+                }
+                result = Value::Text(format!("{a}{b}").into());
+            }
+            "text_words" => {
+                result = integer(
+                    arg(0)
+                        .text()?
+                        .split([' ', '\t', '\n', '\r', '\x0b', '\x0c'])
+                        .filter(|s| !s.is_empty())
+                        .count(),
+                )
+            }
+            "text_byte" => {
+                result = integer(
+                    *arg(0)
+                        .text()?
+                        .as_bytes()
+                        .get(num(1)? as usize)
+                        .ok_or(Trap(line, "índice fora dos limites"))? as usize,
+                )
+            }
+            "text_contains" => result = Value::Bool(arg(0).text()?.contains(arg(1).text()?)),
+            "text_starts" => result = Value::Bool(arg(0).text()?.starts_with(arg(1).text()?)),
+            "text_ends" => result = Value::Bool(arg(0).text()?.ends_with(arg(1).text()?)),
             "gc" | "adopt" => {
                 if self.nodes.len() >= self.threshold.max(64) || self.bytes >= self.limit.max(65536)
                 {

@@ -25,7 +25,7 @@ const HELP: &str = "bfster — BeFaster
   bfster check [ARQUIVO.bfster] [--cache] [--no-files] [--json] [--timings]
   bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units [--batch N] [--jobs N] | --x64 | --emit-asm] [--timings]
   bfster smt [ARQUIVO.bfster] [--function NOME] [--range MIN MAX] [--returns MIN MAX]
-  bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM]
+  bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM] [--steps N]
   bfster interpret [ARQUIVO.bfster] [--stats] [--steps N] [-- ARG...]
   bfster run [ARQUIVO.bfster] [--release] [--x64] [--stats] [-- ARG...]
   bfster bench [ARQUIVO.bfster] [--runs N] [--goal-ms MS] [--expect LINHA] [--json] [-- ARG...]
@@ -94,7 +94,7 @@ fn cli() -> Result<u8> {
     let mut output = None;
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--steps" if cmd == "interpret" => {
+            "--steps" if matches!(cmd, "interpret" | "validate") => {
                 let steps = args.next().ok_or("faltou limite")?.parse()?;
                 if !(1..=1_000_000_000).contains(&steps) {
                     return Err("use de 1 a 1000000000 passos".into());
@@ -508,7 +508,13 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             }
         };
         if cmd == "validate" {
-            return validate::run(&image, &mut program, &src, options.range);
+            return validate::run(
+                &image,
+                &mut program,
+                &src,
+                options.range,
+                options.steps.unwrap_or(1_000_000),
+            );
         }
         if cmd == "smt" {
             let root = if let Some(name) = &options.function {

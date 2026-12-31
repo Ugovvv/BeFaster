@@ -11,6 +11,12 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 CASES = [
     # name, source, status, stdout, drops or expected diagnostic, optional argv
+    ("float", "fn main(){@::out(-0.0,0.1,0.00001,1.0e20,1.0/3.0)}",0,b"-0 0.10000000000000001 1.0000000000000001e-05 1e+20 0.33333333333333331\n",0),
+    ("float-zero", "fn main(){@::out(1.0/(-0.0))}",101,b"","divisão por zero"),
+    ("scalar-ref", "fn f(x:&mut i32){*x+=5} fn main(){mut x=2;f(&mut x);@::out(x)}",0,b"7\n",0),
+    ("field-ref", "struct A {x:i32} struct B {a:A} fn f(x:&mut i32){*x+=5} fn main(){mut p=B(A(1));val q=p.a.x;f(&mut p.a.x);p.a.x*=2;@::out(p.a.x,q)}",0,b"12 1\n",0),
+    ("parallel", "fn id(x:i32):i32{ret x} fn ok(x:i32):bool{ret x>0} fn main(){@::out(@::parallel_sum(-2,4,2,id),@::parallel_count(-2,4,2,ok),@::parallel_any(1,0,2,ok),@::parallel_all(2,2,1,ok))}",0,b"3 3 false true\n",0),
+    ("range", "fn ok(x:i32):bool{ret true} fn main(){@::out(@::parallel_count(-2147483648,1,1,ok))}",101,b"","intervalo paralelo grande demais"),
     ("cycle", (ROOT/"tests/cycles.bfster").read_text(), 0, b"", 2),
     ("adopt", (ROOT/"tests/hybrid.bfster").read_text(), 0, b"", 4),
     ("trim", (ROOT/"tests/trim14.bfster").read_text(), 0, b"", 4771),
@@ -59,6 +65,8 @@ def run(bf, folder, mode, args=()):
     if mode == "mir":
         env["CC"] = str(folder / "no-native-compiler")
     cmd = [bf, *flags, "input.bfster"]
+    if mode == "mir":
+        cmd += ["--steps", "50000000"]
     if mode != "check":
         cmd += ["--stats", "--", *args]
     return subprocess.run(cmd, cwd=folder, capture_output=True, timeout=15, env=env)
@@ -123,17 +131,12 @@ def corpus(bf, root):
         [sys.executable, "tests/differential.py", "--extended", "--dump-corpus"], cwd=ROOT))
     counts = Counter()
     folding = Counter()
-    # A regression in lowering must not turn a previously covered program
-    # into a silently skipped case. Keep exclusions tied to named examples.
-    outside = {p.read_text(encoding="utf-8") for p in (ROOT / "examples").glob("*.bfster")
-               if p.stem in {
-                   "borrow_paths", "library", "moving_average", "normalize", "numbers",
-                   "parallel_filter", "parallel_primes", "sort", "telemetry",
-               }}
+    # All historical inputs must be either rejected by the frontend or
+    # run to an observable result in every engine. No exclusion list.
     # These previously unsupported examples have large default CLI workloads.
-    # Use a fixed explicit input under the ordinary one-million-step budget.
+    # Fix the data size. The parallel filter has a fixed million-element range.
     bounded = {(ROOT / "examples" / f"{name}.bfster").read_text()
-               for name in ("merge_sort", "sieve", "reserve", "gc_pressure")}
+               for name in ("merge_sort", "sieve", "reserve", "gc_pressure", "parallel_primes")}
     for index, source in enumerate(inputs):
         expected = None
         loop = re.search(r"val n = (\d+).*mut sum = 0.*if k % (\d+) < (\d+)", source, re.S)
@@ -143,11 +146,11 @@ def corpus(bf, root):
             expected = (0, f"{value}\n".encode(), 0)
         try:
             outcome = compare(bf, root, source, expected, ["511"] if source in bounded else [])
-            if outcome == "limit" or (outcome == "unsupported" and source not in outside):
+            if outcome not in ("executed", "rejected"):
                 raise RuntimeError(f"unexpected {outcome} in historical case {index}")
             if outcome == "executed":
-                trial = subprocess.run([bf, "validate", "input.bfster", "--range", "-2", "2"],
-                                       cwd=root / "mir", capture_output=True, timeout=12)
+                trial = subprocess.run([bf, "validate", "input.bfster", "--range", "-2", "2", "--steps", "50000000"],
+                                       cwd=root / "mir", capture_output=True, timeout=45)
                 if trial.returncode or json.loads(trial.stdout)["status"] != "equivalent_on_range":
                     raise RuntimeError(trial)
                 report = json.loads(trial.stdout)

@@ -107,7 +107,11 @@ fn incomplete_history_build_flags_and_unknown_effects_force_full_tests() {
     run(dir, &["--affected", "--release"], 0, "0 executado(s)");
     fs::write(dir.join("tests/more.bfster"), "fn main(){}").unwrap();
     run(dir, &["--affected", "--release"], 0, "3 executado(s)");
-    fs::write(dir.join("tests/more.bfster"), "fn main(){@::out(2.5)}").unwrap();
+    fs::write(
+        dir.join("tests/more.bfster"),
+        "fn main(){val a=@::gc(1);@::out(@::value(a))}",
+    )
+    .unwrap();
     for _ in 0..2 {
         run(dir, &["--affected", "--release"], 0, "3 executado(s)");
     }

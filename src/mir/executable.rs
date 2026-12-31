@@ -17,6 +17,8 @@ type Pc = usize;
 enum Ty {
     I32,
     I64,
+    F64,
+    Ref(Elem),
     Bool,
     Text,
     Gc,
@@ -30,9 +32,9 @@ fn ty(t: Type) -> Result<Ty, String> {
     Ok(match t {
         Type::I32 | Type::Tag(_) => Ty::I32,
         Type::Record(i, _) => Ty::Record(i),
-        Type::Vector(elem) | Type::Array(elem) | Type::View(elem, _) if elem != Elem::F64 => {
-            Ty::Buffer(elem)
-        }
+        Type::Vector(elem) | Type::Array(elem) | Type::View(elem, _) => Ty::Buffer(elem),
+        Type::F64 => Ty::F64,
+        Type::Ref(elem, _) => Ty::Ref(elem),
         Type::Gc => Ty::Gc,
         Type::Weak => Ty::Weak,
         Type::Channel => Ty::Channel,
@@ -47,6 +49,8 @@ fn ty(t: Type) -> Result<Ty, String> {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum Value {
     Int(i64),
+    Float(u64),
+    Ref(usize, Reg, Rc<[usize]>),
     Bool(bool),
     Text(Rc<str>),
     Handle(usize),
@@ -64,6 +68,10 @@ enum Value {
 enum Op {
     Const(Reg, Value),
     Copy(Reg, Reg),
+    Address(Reg, Reg, Vec<usize>),
+    Load(Reg, Reg),
+    StoreRef(Reg, Reg),
+    NegFloat(Reg, Reg),
     Service(Reg, String, Vec<Reg>),
     Array(Reg, Vec<Reg>, Option<Reg>),
     Slice(Reg, Reg, Reg, Reg),
@@ -242,6 +250,12 @@ impl Builder<'_> {
         let t = ty(e.ty)?;
         let r = self.reg(t);
         let op = match &e.kind {
+            Kind::Literal(Literal::Float(x)) => Op::Const(r, Value::Float(x.to_bits())),
+            Kind::Address(id) => Op::Address(r, self.lookup(*id)?, vec![]),
+            Kind::Deref(id) => Op::Load(r, self.lookup(*id)?),
+            Kind::Field(id, path) if matches!(t, Ty::Ref(_)) => {
+                Op::Address(r, self.lookup(*id)?, path.clone())
+            }
             Kind::Literal(Literal::Int(n)) => Op::Const(r, Value::Int(*n)),
             Kind::Literal(Literal::Bool(v)) => Op::Const(r, Value::Bool(*v)),
             Kind::Literal(Literal::Text(s)) => Op::Const(r, Value::Text(s.as_str().into())),
@@ -278,8 +292,40 @@ impl Builder<'_> {
                 self.patch(skip);
                 return Ok(r);
             }
+            Kind::Parallel(id, args, kind) => {
+                // Serial oracle. Even any/all must evaluate every callback:
+                // the native reduction may trap in the remainder of the range.
+                let regs = self.args(args)?;
+                let [i, end, _] = regs[..] else {
+                    return Err("redução inválida".into());
+                };
+                let unit = self.reg(Ty::Unit);
+                self.emit(e.pos, Op::Service(unit, "reduce_bounds".into(), regs));
+                let identity = match kind.as_str() {
+                    "sum" | "count" => Value::Int(0),
+                    "any" | "all" => Value::Bool(kind == "all"),
+                    _ => return Err("redução desconhecida".into()),
+                };
+                self.emit(e.pos, Op::Const(r, identity));
+                let test = self.reg(Ty::Bool);
+                let one = self.reg(Ty::I32);
+                self.emit(e.pos, Op::Const(one, Value::Int(1)));
+                let head = self.emit(e.pos, Op::Binary(test, "<".into(), i, end));
+                let exit = self.emit(e.pos, Op::Branch(test, false, 0));
+                let next = self.reg(if kind == "sum" { Ty::I32 } else { Ty::Bool });
+                self.emit(e.pos, Op::Call(next, *id, vec![i]));
+                self.emit(
+                    e.pos,
+                    Op::Service(r, format!("reduce_{kind}"), vec![r, next]),
+                );
+                self.emit(e.pos, Op::Binary(i, "+".into(), i, one));
+                self.emit(e.pos, Op::Jump(head));
+                self.patch(exit);
+                return Ok(r);
+            }
             Kind::Local(id) => Op::Copy(r, self.lookup(*id)?),
             Kind::Unary(op, x) if op == "!" => Op::Not(r, self.expr(x)?),
+            Kind::Unary(op, x) if op == "-" && t == Ty::F64 => Op::NegFloat(r, self.expr(x)?),
             Kind::Unary(op, x) if op == "-" => {
                 let zero = self.reg(t);
                 self.emit(e.pos, Op::Const(zero, Value::Int(0)));
@@ -362,6 +408,34 @@ impl Builder<'_> {
                         .map(|id| ty(elem.ty()).map(|t| self.local(id, t)))
                         .transpose()?;
                     self.emit(*pos, Op::Vector(base, op.clone(), args, dst));
+                }
+                Stmt::Write(dest, op, rhs)
+                    if matches!(dest.kind, Kind::Deref(_) | Kind::Field(..)) =>
+                {
+                    let ptr = match &dest.kind {
+                        Kind::Deref(id) => self.lookup(*id)?,
+                        Kind::Field(id, path) => {
+                            let addr =
+                                self.reg(Ty::Ref(dest.ty.scalar().ok_or("campo não escalar")?));
+                            self.emit(dest.pos, Op::Address(addr, self.lookup(*id)?, path.clone()));
+                            addr
+                        }
+                        _ => unreachable!(),
+                    };
+                    let old = self.reg(ty(dest.ty)?);
+                    if op.text != "=" {
+                        self.emit(dest.pos, Op::Load(old, ptr));
+                    }
+                    let mut value = self.expr(rhs)?;
+                    if op.text != "=" {
+                        let combined = self.reg(ty(dest.ty)?);
+                        self.emit(
+                            op.pos,
+                            Op::Binary(combined, op.text[..1].into(), old, value),
+                        );
+                        value = combined;
+                    }
+                    self.emit(dest.pos, Op::StoreRef(ptr, value));
                 }
                 Stmt::Write(dest, op, rhs) if matches!(dest.kind, Kind::Index(..)) => {
                     let Kind::Index(id, index) = &dest.kind else {
@@ -522,7 +596,11 @@ impl Image {
             .flat_map(|f| &f.code)
             .all(|i| match i.op {
                 Op::Service(..) => false,
-                Op::Const(..)
+                Op::Address(..)
+                | Op::Load(..)
+                | Op::StoreRef(..)
+                | Op::NegFloat(..)
+                | Op::Const(..)
                 | Op::Array(..)
                 | Op::Slice(..)
                 | Op::Count(..)

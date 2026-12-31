@@ -98,7 +98,7 @@ fn step_budget_is_inconclusive_but_recursion_is_a_program_trap() {
 
 #[test]
 fn unsupported_code_is_rejected_before_side_effects() {
-    let source = "fn main(){@::out(1);if false {@::out(1.0)}}";
+    let source = "fn main(){@::out(1);if false {@::out(@::read_file(\"missing\"))}}";
     assert!(matches!(
         lower(&crate::analyze(source).unwrap(), source),
         Err(LowerError::Unsupported(_))

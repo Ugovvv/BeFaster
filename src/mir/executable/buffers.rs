@@ -11,6 +11,7 @@ pub(super) struct Buffer {
     pub len: usize,
     pub cap: usize,
     width: usize,
+    floating: bool,
 }
 impl Value {
     pub(super) fn buffer(&self) -> Result<&Buffer, Failure> {
@@ -22,6 +23,7 @@ impl Value {
     }
     fn cell(&self) -> Result<i64, Failure> {
         match self {
+            Self::Float(bits) => Ok(*bits as i64),
             Self::Bool(b) => Ok(i64::from(*b)),
             _ => self.int(),
         }
@@ -43,7 +45,7 @@ impl Buffer {
         let width = match t {
             Ty::Buffer(Elem::Bool) => 1,
             Ty::Buffer(Elem::I32) => 4,
-            Ty::Buffer(Elem::I64) => 8,
+            Ty::Buffer(Elem::I64 | Elem::F64) => 8,
             _ => return Err(Invalid("elemento inválido")),
         };
         let len = match count {
@@ -65,6 +67,7 @@ impl Buffer {
             len,
             cap: len,
             width,
+            floating: t == Ty::Buffer(Elem::F64),
         })
     }
     pub fn bytes(&self) -> usize {
@@ -88,7 +91,9 @@ impl Buffer {
         Ok(self.offset + i as usize)
     }
     fn decode(&self, x: i64) -> Value {
-        if self.width == 1 {
+        if self.floating {
+            Value::Float(x as u64)
+        } else if self.width == 1 {
             Value::Bool(x != 0)
         } else {
             Value::Int(x)

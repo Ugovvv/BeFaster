@@ -74,7 +74,11 @@ fn object_cache_rechecks_signatures_and_repairs_corruption() {
 #[test]
 fn unsupported_program_builds_whole_and_flags_are_exclusive() {
     let tmp = tempfile::tempdir().unwrap();
-    fs::write(tmp.path().join("app.bfster"), "fn main(){@::out(1.25)}").unwrap();
+    fs::write(
+        tmp.path().join("app.bfster"),
+        "fn main(){val a=@::gc(1);@::out(@::value(a))}",
+    )
+    .unwrap();
     let out = build(tmp.path(), &["--units"]);
     assert!(out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("compilação completa"));

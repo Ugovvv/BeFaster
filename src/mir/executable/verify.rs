@@ -35,7 +35,8 @@ impl Image {
             let ok = match &inst.op {
                 Const(d, v) => match (t(d)?, v) {
                     (Ty::I32, Value::Int(x)) => i32::try_from(*x).is_ok(),
-                    (Ty::I64, Value::Int(_))
+                    (Ty::F64, Value::Float(_))
+                    | (Ty::I64, Value::Int(_))
                     | (Ty::Bool, Value::Bool(_))
                     | (Ty::Text, Value::Text(_)) => true,
                     _ => false,
@@ -93,7 +94,11 @@ impl Image {
                             .as_ref()
                             .is_none_or(|r| t(r).is_ok_and(|ty| rec.fields[*i + 1] == Some(ty)))
                 }
-                Field(d, s, path) => {
+                Load(d, ptr) | StoreRef(ptr, d) => {
+                    matches!(t(ptr)?,Ty::Ref(elem) if ty(elem.ty())?==t(d)?)
+                }
+                NegFloat(d, s) => t(d)? == Ty::F64 && t(s)? == Ty::F64,
+                Field(d, s, path) | Address(d, s, path) => {
                     let mut ty = t(s)?;
                     for &index in path {
                         ty = layout(ty)?
@@ -103,7 +108,11 @@ impl Image {
                             .flatten()
                             .ok_or("campo inválido")?;
                     }
-                    !path.is_empty() && ty == t(d)?
+                    if matches!(inst.op, Address(..)) {
+                        matches!(t(d)?,Ty::Ref(elem) if super::ty(elem.ty())?==ty)
+                    } else {
+                        !path.is_empty() && ty == t(d)?
+                    }
                 }
                 ParseInt(d, s) => {
                     let rec = layout(t(d)?)?;
@@ -118,7 +127,9 @@ impl Image {
                     t(a)? == t(b)?
                         && match op.as_str() {
                             "+" | "-" | "*" | "/" | "%" => {
-                                matches!(t(a)?, Ty::I32 | Ty::I64) && t(d)? == t(a)?
+                                (matches!(t(a)?, Ty::I32 | Ty::I64)
+                                    || t(a)? == Ty::F64 && op != "%")
+                                    && t(d)? == t(a)?
                             }
                             "==" | "!=" | "<" | "<=" | ">" | ">=" => {
                                 t(d)? == Ty::Bool && t(a)? != Ty::Unit
@@ -138,7 +149,7 @@ impl Image {
                 }
                 Out(args, _) => args
                     .iter()
-                    .all(|r| matches!(t(r), Ok(Ty::Text | Ty::I32 | Ty::I64 | Ty::Bool))),
+                    .all(|r| matches!(t(r), Ok(Ty::Text | Ty::I32 | Ty::I64 | Ty::F64 | Ty::Bool))),
                 Assert(r) => t(r)? == Ty::Bool,
                 Branch(r, _, dest) => {
                     heads.insert(*dest);
@@ -227,7 +238,14 @@ impl Image {
                             ready[*r] = true;
                         }
                     }
-                    Count(d, s, _)
+                    StoreRef(ptr, value) => {
+                        read(ptr)?;
+                        read(value)?;
+                    }
+                    Address(d, s, _)
+                    | Load(d, s)
+                    | NegFloat(d, s)
+                    | Count(d, s, _)
                     | Take(d, s, _)
                     | Field(d, s, _)
                     | ParseInt(d, s)

@@ -56,7 +56,7 @@ fn parse_decimal(text: &str) -> Result<i32, i32> {
 }
 
 impl Value {
-    fn text(&self) -> Result<&str, Failure> {
+    pub(super) fn text(&self) -> Result<&str, Failure> {
         if let Self::Text(s) = self {
             Ok(s)
         } else {
@@ -84,7 +84,7 @@ impl Value {
             _ => Err(Invalid("inteiro esperado")),
         }
     }
-    fn boolean(&self) -> Result<bool, Failure> {
+    pub(super) fn boolean(&self) -> Result<bool, Failure> {
         match self {
             Self::Bool(b) => Ok(*b),
             _ => Err(Invalid("bool esperado")),
@@ -92,6 +92,29 @@ impl Value {
     }
 }
 fn binary(op: &str, a: &Value, b: &Value, t: Ty, line: usize) -> Result<Value, Failure> {
+    if let (Value::Float(a), Value::Float(b)) = (a, b) {
+        let (x, y) = (f64::from_bits(*a), f64::from_bits(*b));
+        let result = match op {
+            "==" => x == y,
+            "!=" => x != y,
+            "<" => x < y,
+            "<=" => x <= y,
+            ">" => x > y,
+            ">=" => x >= y,
+            _ => {
+                let value = match op {
+                    "+" => x + y,
+                    "-" => x - y,
+                    "*" => x * y,
+                    "/" if y == 0.0 => return Err(Trap(line, "divisão por zero")),
+                    "/" => x / y,
+                    _ => return Err(Invalid("operação f64")),
+                };
+                return Ok(Value::Float(value.to_bits()));
+            }
+        };
+        return Ok(Value::Bool(result));
+    }
     let v = match op {
         "==" => a == b,
         "!=" => a != b,
@@ -190,7 +213,10 @@ impl Image {
             match op {
                 Op::Service(d, name, args) => {
                     let value = model.invoke(name, args, v, *line, &mut report)?;
-                    if name == "adopt" {
+                    if name == "text_concat" {
+                        let bytes = value.text()?.len() + 1;
+                        sizes[*d].allocate(bytes, &mut report);
+                    } else if name == "adopt" {
                         sizes[args[0]] = Owned::default();
                         v[args[0]] = Value::Unit;
                     } else if name == "take_text" {
@@ -200,6 +226,39 @@ impl Image {
                         };
                     }
                     v[*d] = value;
+                }
+                Op::NegFloat(d, s) => {
+                    let Value::Float(bits) = v[*s] else {
+                        return Err(Invalid("f64 esperado"));
+                    };
+                    v[*d] = Value::Float(bits ^ (1 << 63));
+                }
+                Op::Address(d, s, path) => {
+                    v[*d] = Value::Ref(depth - 1, *s, path.as_slice().into())
+                }
+                Op::Load(d, ptr) | Op::StoreRef(ptr, d) => {
+                    let Value::Ref(owner, base, path) = v[*ptr].clone() else {
+                        return Err(Invalid("referência esperada"));
+                    };
+                    let write = matches!(op, Op::StoreRef(..)).then(|| v[*d].clone());
+                    let mut place = frames
+                        .get_mut(owner)
+                        .and_then(|f| f.values.get_mut(base))
+                        .ok_or(Invalid("referência expirada"))?;
+                    if let Some(value) = write {
+                        for &index in path.iter() {
+                            let Value::Record(fields) = place else {
+                                return Err(Invalid("registro esperado"));
+                            };
+                            place = Rc::make_mut(fields)
+                                .get_mut(index)
+                                .ok_or(Invalid("campo ausente"))?;
+                        }
+                        *place = value;
+                    } else {
+                        let value = place.project(&path)?;
+                        frames[depth - 1].values[*d] = value;
+                    }
                 }
                 Op::Const(d, x) => v[*d] = x.clone(),
                 Op::Array(d, items, n) => {
@@ -353,6 +412,9 @@ impl Image {
                             out.write_all(b" ")?;
                         }
                         match &v[*r] {
+                            Value::Float(bits) => {
+                                write!(out, "{}", decimal(f64::from_bits(*bits)))?
+                            }
                             Value::Int(n) => write!(out, "{n}")?,
                             Value::Bool(b) => write!(out, "{b}")?,
                             Value::Text(s) => out.write_all(s.as_bytes())?,
@@ -389,4 +451,27 @@ impl Image {
             }
         }
     }
+}
+
+// Match the native %.17g contract, including the exponent of the rounded
+// number, signed zero, and two exponent digits for magnitudes under 100.
+fn decimal(x: f64) -> String {
+    if x.is_nan() {
+        return if x.is_sign_negative() { "-nan" } else { "nan" }.into();
+    }
+    if !x.is_finite() || x == 0.0 {
+        return x.to_string();
+    }
+    let scientific = format!("{x:.16e}");
+    let (digits, exponent) = scientific.split_once('e').unwrap();
+    let power = exponent.parse::<i32>().unwrap();
+    if !(-4..17).contains(&power) {
+        let significand = digits.trim_end_matches('0').trim_end_matches('.');
+        return format!("{significand}e{power:+03}");
+    }
+    let mut value = format!("{:.*}", (16 - power) as usize, x);
+    if value.contains('.') {
+        value.truncate(value.trim_end_matches('0').trim_end_matches('.').len());
+    }
+    value
 }
