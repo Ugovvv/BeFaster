@@ -12,11 +12,12 @@ const HELP: &str = "bfster — BeFaster
   bfster pkg add NOME ARQUIVO.bfster | remove NOME | list | verify | vendor DIR
   bfster doc ARQUIVO.bfster
   bfster new DIRETÓRIO
-  bfster mir | expand [ARQUIVO.bfster]
+  bfster mir | mir-exec | expand [ARQUIVO.bfster]
   bfster std [MÓDULO]
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
   bfster check [ARQUIVO.bfster]
   bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental]
+  bfster interpret [ARQUIVO.bfster] [--stats] [-- ARG...]
   bfster run [ARQUIVO.bfster] [--release] [--stats] [-- ARG...]
   bfster bench [ARQUIVO.bfster] [--runs N] [--goal-ms MS] [--expect LINHA] [--json] [-- ARG...]
   bfster fmt [ARQUIVO.bfster] [--check]
@@ -80,7 +81,7 @@ fn cli() -> Result<u8> {
                 options.bench.expect = Some(args.next().ok_or("faltou saída esperada")?)
             }
             "--json" if cmd == "bench" => options.bench.json = true,
-            "--" if matches!(cmd, "run" | "bench") => {
+            "--" if matches!(cmd, "run" | "interpret" | "bench") => {
                 options.args.extend(args);
                 break;
             }
@@ -89,7 +90,7 @@ fn cli() -> Result<u8> {
             "--no-gc" if matches!(cmd, "check" | "build" | "test" | "run" | "bench") => {
                 options.no_gc = true
             }
-            "--stats" if cmd == "run" => options.stats = true,
+            "--stats" if matches!(cmd, "run" | "interpret") => options.stats = true,
             "--emit-c" if cmd == "build" => options.emit = true,
             "--check" if cmd == "fmt" => options.verify = true,
             "-o" if cmd == "build" && output.is_none() => {
@@ -105,6 +106,8 @@ fn cli() -> Result<u8> {
                         | "run"
                         | "build"
                         | "check"
+                        | "interpret"
+                        | "mir-exec"
                         | "mir"
                         | "bench"
                         | "new"
@@ -210,7 +213,8 @@ fn cli() -> Result<u8> {
             println!("{} teste(s), {failures} falha(s)", paths.len());
             return Ok(u8::from(failures > 0));
         }
-        "expand" | "bench" | "mir" | "check" | "build" | "run" | "fmt" => {
+        "expand" | "bench" | "interpret" | "mir-exec" | "mir" | "check" | "build" | "run"
+        | "fmt" => {
             return process(
                 cmd,
                 &input.unwrap_or_else(|| "src/main.bfster".into()),
@@ -284,6 +288,42 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
     if cmd == "expand" {
         print!("{}", bfster::expand::listing(&src).map_err(err)?);
         return Ok(0);
+    }
+    if matches!(cmd, "interpret" | "mir-exec") {
+        use bfster::mir::executable::{Failure, LowerError, lower};
+        let image = match lower(&program, &src) {
+            Ok(image) => image,
+            Err(LowerError::Invalid(e)) => return Err(e.into()),
+            Err(LowerError::Unsupported(e)) => {
+                eprintln!("MIR não executável: {e}");
+                return Ok(2);
+            }
+        };
+        if cmd == "mir-exec" {
+            println!("{image:#?}");
+            return Ok(0);
+        }
+        return match image.run(&options.args, &mut std::io::stdout().lock(), 1_000_000) {
+            Ok(report) => {
+                if options.stats {
+                    eprintln!(
+                        r#"{{"engine":"mir","steps":{},"allocations":{},"drops":{},"live_bytes":{}}}"#,
+                        report.steps, report.allocations, report.drops, report.live_bytes
+                    );
+                }
+                Ok(report.status)
+            }
+            Err(Failure::Trap(line, msg)) => {
+                eprintln!("BeFaster: linha {line}: {msg}");
+                Ok(101)
+            }
+            Err(Failure::Limit(what)) => {
+                eprintln!("MIR: limite de {what}");
+                Ok(3)
+            }
+            Err(Failure::Invalid(e)) => Err(format!("MIR inválido: {e}").into()),
+            Err(Failure::Io(e)) => Err(e.into()),
+        };
     }
     if cmd == "mir" {
         print!("{}", bfster::mir::dump(&program).map_err(err)?);

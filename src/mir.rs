@@ -1,5 +1,6 @@
 //! Control-flow projection of the typed HIR. Instructions describe ownership
-//! effects. Numeric values remain in HIR until native code generation.
+//! See executable for the separate, pre-optimization reference interpreter.
+pub mod executable;
 use crate::{
     Result,
     hir::{self, Expr, Id, Kind, Literal, Region, Stmt},

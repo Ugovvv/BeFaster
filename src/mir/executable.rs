@@ -1,0 +1,347 @@
+//! Pre-optimization executable MIR. The evaluator sees no HIR expressions.
+//! Local and temporary registers share a typed namespace within each function.
+use crate::hir::{Block, Expr, Id, Kind, Literal, Program, Stmt, Type};
+use std::{collections::BTreeMap, rc::Rc};
+mod machine;
+mod verify;
+pub use machine::{Failure, Report};
+
+type Reg = usize;
+type Pc = usize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ty {
+    I32,
+    I64,
+    Bool,
+    Text,
+    Unit,
+}
+fn ty(t: Type) -> Result<Ty, String> {
+    Ok(match t {
+        Type::I32 => Ty::I32,
+        Type::I64 => Ty::I64,
+        Type::Bool => Ty::Bool,
+        Type::Str | Type::Borrow | Type::Owned => Ty::Text,
+        Type::Void => Ty::Unit,
+        _ => return Err(format!("tipo {t}")),
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Value {
+    Int(i64),
+    Bool(bool),
+    Text(Rc<str>),
+    Unit,
+}
+
+#[derive(Debug)]
+enum Op {
+    Const(Reg, Value),
+    Copy(Reg, Reg),
+    Binary(Reg, String, Reg, Reg),
+    Not(Reg, Reg),
+    Arg(Reg, Reg, Reg),
+    Call(Reg, Id, Vec<Reg>),
+    Out(Vec<Reg>, bool),
+    Assert(Reg),
+    Acquire(Reg, Reg),
+    Move(Reg, Reg),
+    DropIfLive(Reg),
+    Branch(Reg, bool, Pc),
+    Jump(Pc),
+    Ret(Option<Reg>),
+    Unreachable,
+}
+
+#[derive(Debug)]
+struct Inst {
+    line: usize,
+    op: Op,
+}
+#[derive(Debug)]
+struct Function {
+    params: usize,
+    result: Ty,
+    types: Vec<Ty>,
+    code: Vec<Inst>,
+}
+#[derive(Debug)]
+pub struct Image {
+    main: Id,
+    functions: BTreeMap<Id, Function>,
+}
+
+#[derive(Default)]
+struct Loop {
+    depth: usize,
+    breaks: Vec<Pc>,
+    continues: Vec<Pc>,
+}
+struct Builder<'a> {
+    lines: &'a [usize],
+    f: Function,
+    locals: BTreeMap<Id, Reg>,
+    owners: Vec<Reg>,
+    loops: Vec<Loop>,
+}
+
+#[derive(Debug)]
+pub enum LowerError {
+    Unsupported(String),
+    Invalid(String),
+}
+
+pub fn lower(program: &Program, source: &str) -> Result<Image, LowerError> {
+    let image = build(program, source).map_err(LowerError::Unsupported)?;
+    image.verify().map_err(LowerError::Invalid)?;
+    Ok(image)
+}
+
+fn build(program: &Program, source: &str) -> Result<Image, String> {
+    let lines: Vec<_> = source.match_indices('\n').map(|(pos, _)| pos).collect();
+    let mut main = None;
+    let mut functions = BTreeMap::new();
+    for f in &program.functions {
+        let id = f.name.pos;
+        if !program.reachable.contains(&id) {
+            continue;
+        }
+        if f.name.text == "main" {
+            main = Some(id);
+        }
+        let mut b = Builder {
+            lines: &lines,
+            locals: BTreeMap::new(),
+            owners: vec![],
+            loops: vec![],
+            f: Function {
+                params: f.args.len(),
+                result: ty(f.result)?,
+                types: vec![],
+                code: vec![],
+            },
+        };
+        for &(id, t) in &f.args {
+            if t == Type::Owned {
+                return Err("parâmetro String por valor".into());
+            }
+            b.local(id, ty(t)?);
+        }
+        b.block(&f.body)?;
+        b.emit(
+            f.name.pos,
+            if f.result == Type::Void {
+                Op::Ret(None)
+            } else {
+                Op::Unreachable
+            },
+        );
+        functions.insert(id, b.f);
+    }
+    Ok(Image {
+        main: main.ok_or("main ausente")?,
+        functions,
+    })
+}
+
+impl Builder<'_> {
+    fn reg(&mut self, t: Ty) -> Reg {
+        let r = self.f.types.len();
+        self.f.types.push(t);
+        r
+    }
+    fn local(&mut self, id: Id, t: Ty) -> Reg {
+        let r = self.reg(t);
+        self.locals.insert(id, r);
+        r
+    }
+    fn lookup(&self, id: Id) -> Result<Reg, String> {
+        self.locals
+            .get(&id)
+            .copied()
+            .ok_or_else(|| format!("local ausente em {id}"))
+    }
+    fn emit(&mut self, pos: usize, op: Op) -> Pc {
+        let pc = self.f.code.len();
+        let line = 1 + self.lines.partition_point(|p| *p < pos);
+        self.f.code.push(Inst { line, op });
+        pc
+    }
+    fn patch(&mut self, pc: Pc) {
+        let target = self.f.code.len();
+        match &mut self.f.code[pc].op {
+            Op::Jump(p) | Op::Branch(_, _, p) => *p = target,
+            _ => unreachable!(),
+        }
+    }
+    fn args(&mut self, args: &[Expr]) -> Result<Vec<Reg>, String> {
+        args.iter().map(|a| self.expr(a)).collect()
+    }
+    fn expr(&mut self, e: &Expr) -> Result<Reg, String> {
+        let t = ty(e.ty)?;
+        let r = self.reg(t);
+        let op = match &e.kind {
+            Kind::Literal(Literal::Int(n)) => Op::Const(r, Value::Int(*n)),
+            Kind::Literal(Literal::Bool(v)) => Op::Const(r, Value::Bool(*v)),
+            Kind::Literal(Literal::Text(s)) => Op::Const(r, Value::Text(s.as_str().into())),
+            Kind::Local(id) => Op::Copy(r, self.lookup(*id)?),
+            Kind::Unary(op, x) if op == "!" => Op::Not(r, self.expr(x)?),
+            Kind::Unary(op, x) if op == "-" => {
+                let zero = self.reg(t);
+                self.emit(e.pos, Op::Const(zero, Value::Int(0)));
+                Op::Binary(r, op.clone(), zero, self.expr(x)?)
+            }
+            Kind::Binary(op, a, b) if op == "&&" || op == "||" => {
+                let left = self.expr(a)?;
+                self.emit(e.pos, Op::Copy(r, left));
+                let skip = self.emit(e.pos, Op::Branch(r, op == "||", 0));
+                let right = self.expr(b)?;
+                self.emit(e.pos, Op::Copy(r, right));
+                self.patch(skip);
+                return Ok(r);
+            }
+            Kind::Binary(op, a, b) => Op::Binary(r, op.clone(), self.expr(a)?, self.expr(b)?),
+            Kind::Arg(i, fallback) => Op::Arg(r, self.expr(i)?, self.expr(fallback)?),
+            Kind::Call(f, args) => Op::Call(r, *f, self.args(args)?),
+            _ => return Err(format!("expressão em byte {}", e.pos)),
+        };
+        self.emit(e.pos, op);
+        Ok(r)
+    }
+    fn cleanup(&mut self, depth: usize) {
+        for i in (depth..self.owners.len()).rev() {
+            self.emit(0, Op::DropIfLive(self.owners[i]));
+        }
+    }
+    // Literal conditions also determine reachability in the ownership graph.
+    // In particular an unconditional loop has no implicit edge to function exit.
+    fn branch_false(&mut self, cond: &Expr) -> Result<Option<Pc>, String> {
+        let op = match cond.kind {
+            Kind::Literal(Literal::Bool(true)) => return Ok(None),
+            Kind::Literal(Literal::Bool(false)) => Op::Jump(0),
+            _ => Op::Branch(self.expr(cond)?, false, 0),
+        };
+        Ok(Some(self.emit(cond.pos, op)))
+    }
+    fn loop_body(&mut self, body: &Block) -> Result<Vec<Pc>, String> {
+        self.loops.push(Loop {
+            depth: self.owners.len(),
+            ..Default::default()
+        });
+        self.block(body)?;
+        let jumps = self.loops.pop().unwrap();
+        for pc in jumps.continues {
+            self.patch(pc);
+        }
+        Ok(jumps.breaks)
+    }
+    fn block(&mut self, body: &Block) -> Result<(), String> {
+        let depth = self.owners.len();
+        for s in body {
+            match s {
+                Stmt::Let(id, e) | Stmt::Store(id, e) => {
+                    let src = self.expr(e)?;
+                    let dst = if matches!(s, Stmt::Let(..)) {
+                        self.local(*id, ty(e.ty)?)
+                    } else {
+                        self.lookup(*id)?
+                    };
+                    self.emit(e.pos, Op::Copy(dst, src));
+                }
+                Stmt::Allocate(id, e) => {
+                    let src = self.expr(e)?;
+                    let dst = self.local(*id, Ty::Text);
+                    self.owners.push(dst);
+                    self.emit(*id, Op::Acquire(dst, src));
+                }
+                Stmt::Move(id, src, pos, Type::Owned) => {
+                    let src = self.lookup(*src)?;
+                    let dst = self.local(*id, Ty::Text);
+                    self.owners.push(dst);
+                    self.emit(*pos, Op::Move(dst, src));
+                }
+                Stmt::Eval(e) => {
+                    self.expr(e)?;
+                }
+                Stmt::Out(args, nl) => {
+                    let regs = self.args(args)?;
+                    self.emit(args.first().map_or(0, |x| x.pos), Op::Out(regs, *nl));
+                }
+                Stmt::Assert(e) => {
+                    let r = self.expr(e)?;
+                    self.emit(e.pos, Op::Assert(r));
+                }
+                Stmt::Return(e) => {
+                    let r = e.as_ref().map(|x| self.expr(x)).transpose()?;
+                    self.cleanup(0);
+                    self.emit(e.as_ref().map_or(0, |x| x.pos), Op::Ret(r));
+                }
+                Stmt::If(cond, a, b) => {
+                    let other = self.branch_false(cond)?;
+                    self.block(a)?;
+                    let end = self.emit(cond.pos, Op::Jump(0));
+                    if let Some(pc) = other {
+                        self.patch(pc);
+                    }
+                    self.block(b)?;
+                    self.patch(end);
+                }
+                Stmt::While(cond, body) => {
+                    let head = self.f.code.len();
+                    let exit = self.branch_false(cond)?;
+                    let breaks = self.loop_body(body)?;
+                    self.emit(cond.pos, Op::Jump(head));
+                    if let Some(pc) = exit {
+                        self.patch(pc);
+                    }
+                    for pc in breaks {
+                        self.patch(pc);
+                    }
+                }
+                Stmt::For(id, start, end, inclusive, body) => {
+                    let lo = self.expr(start)?;
+                    let hi = self.expr(end)?;
+                    let t = ty(start.ty)?;
+                    let i = self.local(*id, t);
+                    let test = self.reg(Ty::Bool);
+                    let one = self.reg(t);
+                    self.emit(*id, Op::Copy(i, lo));
+                    self.emit(*id, Op::Const(one, Value::Int(1)));
+                    let cmp = if *inclusive { "<=" } else { "<" };
+                    let head = self.emit(*id, Op::Binary(test, cmp.into(), i, hi));
+                    let mut exits = vec![self.emit(*id, Op::Branch(test, false, 0))];
+                    exits.extend(self.loop_body(body)?);
+                    if *inclusive {
+                        self.emit(*id, Op::Binary(test, "==".into(), i, hi));
+                        exits.push(self.emit(*id, Op::Branch(test, true, 0)));
+                    }
+                    self.emit(*id, Op::Binary(i, "+".into(), i, one));
+                    self.emit(*id, Op::Jump(head));
+                    for pc in exits {
+                        self.patch(pc);
+                    }
+                }
+                Stmt::Break | Stmt::Continue => {
+                    let depth = self.loops.last().ok_or("salto fora de laço")?.depth;
+                    self.cleanup(depth);
+                    let jump = self.emit(0, Op::Jump(0));
+                    let l = self.loops.last_mut().unwrap();
+                    if matches!(s, Stmt::Break) {
+                        l.breaks.push(jump);
+                    } else {
+                        l.continues.push(jump);
+                    }
+                }
+                _ => return Err("instrução fora do subconjunto escalar e String".into()),
+            }
+        }
+        self.cleanup(depth);
+        self.owners.truncate(depth);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;
