@@ -26,6 +26,7 @@ fn output(s: &mut [i32]) -> Array {
     }
 }
 unsafe extern "C" {
+    fn bfcore_cycles(offsets: Array, edges: Array, work: Array, mark: Array) -> i32;
     fn bfcore_assemble(spans: Array, events: Array, size: i32, stream: Array) -> i32;
     fn bfcore_type_order(nodes: Array, edges: Array, order: Array) -> i32;
     #[cfg(feature = "body-parser")]
@@ -185,4 +186,53 @@ pub fn signatures(source: &str) -> crate::Result<Vec<&str>> {
         .iter()
         .map(|r| &source[r[1] as usize..r[2] as usize])
         .collect())
+}
+
+pub(crate) fn cycles(offsets: &[i32], edges: &[i32]) -> Vec<i32> {
+    let n = offsets.len() - 1;
+    let mut workspace = vec![0; n * 6];
+    let mut marks = vec![0; n];
+    let visited = unsafe {
+        bfcore_cycles(
+            array(offsets),
+            array(edges),
+            output(&mut workspace),
+            output(&mut marks),
+        )
+    };
+    assert_eq!(visited as usize, n);
+    marks
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn all_small_graphs_agree_with_transitive_closure() {
+        // All 65,536 directed graphs on four vertices, including self loops.
+        for mask in 0..=u16::MAX {
+            let mut path = [[false; 4]; 4];
+            let mut edges = vec![];
+            let mut offsets = vec![0];
+            for (i, row) in path.iter_mut().enumerate() {
+                for (j, arc) in row.iter_mut().enumerate() {
+                    *arc = mask & (1 << (4 * i + j)) != 0;
+                    if *arc {
+                        edges.push(j as i32);
+                    }
+                }
+                offsets.push(edges.len() as i32);
+            }
+            for k in 0..4 {
+                for i in 0..4 {
+                    for j in 0..4 {
+                        path[i][j] |= path[i][k] && path[k][j];
+                    }
+                }
+            }
+            let marks = super::cycles(&offsets, &edges);
+            for i in 0..4 {
+                assert_eq!(marks[i], i32::from(path[i][i]), "mask {mask}, vertex {i}");
+            }
+        }
+    }
 }

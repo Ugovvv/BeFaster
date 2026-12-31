@@ -1118,3 +1118,70 @@ return -5;
 seed_at(v_plan,0)+=1;
 return 2;
 }
+int32_t bfcore_cycles(Array v_offset,Array v_edge,Array v_work,Array v_mark){
+__auto_type v_n=seed_count(v_mark);
+__auto_type v_serial=0;
+__auto_type v_top=0;
+__auto_type v_depth=0;
+__auto_type v_root=-1;
+while(v_root+1<v_n){
+v_root+=1;
+if(seed_at(v_work,v_root*6)!=0){
+continue;
+}
+seed_at(v_work,4)=v_root;
+v_depth=1;
+while(v_depth>0){
+__auto_type v_v=seed_at(v_work,(v_depth-1)*6+4);
+__auto_type v_p=v_v*6;
+if(seed_at(v_work,v_p)==0){
+v_serial+=1;
+seed_at(v_work,v_p)=v_serial;
+seed_at(v_work,v_p+1)=v_serial;
+seed_at(v_work,v_p+2)=seed_at(v_offset,v_v);
+seed_at(v_work,v_p+3)=1;
+seed_at(v_work,v_top*6+5)=v_v;
+v_top+=1;
+}
+__auto_type v_cursor=seed_at(v_work,v_p+2);
+if(v_cursor<seed_at(v_offset,v_v+1)){
+__auto_type v_w=seed_at(v_edge,v_cursor);
+__auto_type v_q=v_w*6;
+seed_at(v_work,v_p+2)+=1;
+if(v_w==v_v){
+seed_at(v_mark,v_v)=1;
+}
+if(seed_at(v_work,v_q)==0){
+seed_at(v_work,v_depth*6+4)=v_w;
+v_depth+=1;
+}
+else if(seed_at(v_work,v_q+3)!=0&&seed_at(v_work,v_q)<seed_at(v_work,v_p+1)){
+seed_at(v_work,v_p+1)=seed_at(v_work,v_q);
+}
+continue;
+}
+v_depth-=1;
+if(v_depth>0){
+__auto_type v_parent=seed_at(v_work,(v_depth-1)*6+4)*6;
+if(seed_at(v_work,v_p+1)<seed_at(v_work,v_parent+1)){
+seed_at(v_work,v_parent+1)=seed_at(v_work,v_p+1);
+}
+}
+if(seed_at(v_work,v_p+1)==seed_at(v_work,v_p)){
+__auto_type v_multi=seed_at(v_work,(v_top-1)*6+5)!=v_v;
+while(v_top>0){
+v_top-=1;
+__auto_type v_member=seed_at(v_work,v_top*6+5);
+seed_at(v_work,v_member*6+3)=0;
+if(v_multi){
+seed_at(v_mark,v_member)=1;
+}
+if(v_member==v_v){
+break;
+}
+}
+}
+}
+}
+return v_serial;
+}

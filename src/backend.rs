@@ -87,9 +87,12 @@ pub fn emit(program: &Program, source: &str, release: bool) -> String {
         writeln!(c.out, "{};", signature(f)).unwrap()
     }
     let mut main = String::new();
+    if !program.recursive.is_empty() {
+        c.line("static _Thread_local unsigned bf_depth;");
+    }
     for f in used() {
         writeln!(c.out, "{} {{", signature(f)).unwrap();
-        c.block(&f.body);
+        c.function(program, f);
         c.line("}");
         if f.name.text == "main" {
             let call = format!("f{}()", f.name.pos);
@@ -145,6 +148,7 @@ pub fn emit(program: &Program, source: &str, release: bool) -> String {
     out
 }
 struct Emitter {
+    guarded: bool,
     gc: bool,
     tasks: bool,
     matrix: bool,
@@ -161,6 +165,29 @@ struct Emitter {
     safe_indices: Vec<(Id, Id)>,
 }
 impl Emitter {
+    fn function(&mut self, program: &Program, f: &Function) {
+        self.guarded = program.recursive.contains(&f.name.pos);
+        if self.guarded {
+            let line = program
+                .external
+                .get(&f.name.pos)
+                .map_or_else(|| self.row(f.name.pos), |d| d.line);
+            self.line(&format!(
+                r#"if (bf_depth >= {}) fail({line}, "limite de recursão");"#,
+                crate::hir::RECURSION_LIMIT
+            ));
+            self.line("++bf_depth;");
+        }
+        self.block(&f.body);
+        if self.guarded && f.result == Type::Void {
+            self.line("--bf_depth;");
+        }
+    }
+    fn leave(&mut self) {
+        if self.guarded {
+            self.line("--bf_depth;");
+        }
+    }
     fn row(&self, pos: usize) -> usize {
         1 + self.lines.partition_point(|p| *p < pos)
     }
@@ -496,9 +523,10 @@ impl Emitter {
                 }
                 Stmt::Return(Some(e)) => {
                     let x = self.expr(e);
+                    self.leave();
                     self.line(&format!("return {x};"))
                 }
-                Stmt::Return(None) => self.line("return;"),
+                Stmt::Return(None) => {self.leave();self.line("return;")},
                 Stmt::If(e, y, n) => {
                     let x = self.expr(e);
                     self.line(&format!("if ({x}) {{"));
@@ -567,6 +595,7 @@ fn operation(ty: Type, op: &str, x: &str, y: &str, line: usize) -> String {
 
 fn emitter(source: &str, release: bool, gc: bool) -> Emitter {
     Emitter {
+        guarded: false,
         release,
         safe_indices: vec![],
         out: String::new(),
@@ -619,17 +648,23 @@ pub fn units(program: &Program, source: &str) -> Option<Units> {
     for f in used {
         let id = f.name.pos;
         c.temp = 0;
+        if program.recursive.contains(&id) {
+            c.line("extern _Thread_local unsigned bf_depth;");
+        }
         for callee in image.callees(id) {
             writeln!(c.out, "{};", prototypes.get(&callee)?).unwrap();
         }
         writeln!(c.out, "{} {{", prototypes[&id]).unwrap();
-        c.block(&f.body);
+        c.function(program, f);
         c.line("}");
         // These runtime services keep additional TU-local state.
         if c.gc || c.tasks || c.matrix || c.vector || c.stream || c.text || !c.parallel.is_empty() {
             return None;
         }
         if f.name.text == "main" {
+            if !program.recursive.is_empty() {
+                c.line("_Thread_local unsigned bf_depth;");
+            }
             let result = if f.result == Type::Void {
                 format!("f{id}(); return 0;")
             } else {

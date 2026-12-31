@@ -112,10 +112,12 @@ pub struct Definition {
     pub column: usize,
     pub len: usize,
 }
+pub(crate) const RECURSION_LIMIT: usize = 512;
 pub struct Program {
     pub external: std::collections::HashMap<Id, Definition>,
     pub records: Vec<Record>,
     pub gc_site: Option<usize>,
+    pub recursive: std::collections::BTreeSet<Id>,
     pub reachable: std::collections::BTreeSet<Id>,
     pub functions: Vec<Function>,
     pub symbols: Vec<Symbol>,

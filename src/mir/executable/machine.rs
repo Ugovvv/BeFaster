@@ -151,6 +151,7 @@ impl Image {
         let mut report = Report::default();
         let mut frames = vec![Frame::new(&self.functions[&self.main], 0)];
         let mut slots = frames[0].values.len();
+        let mut recursive = usize::from(frames[0].f.guard.is_some());
         loop {
             if report.steps >= budget {
                 return Err(Limit("passos"));
@@ -217,6 +218,12 @@ impl Image {
                 Op::Jump(target) => frame.pc = *target,
                 Op::Call(d, id, args) => {
                     let f = &self.functions[id];
+                    if let Some(row) = f.guard {
+                        if recursive >= crate::hir::RECURSION_LIMIT {
+                            return Err(Trap(row, "limite de recursão"));
+                        }
+                        recursive += 1;
+                    }
                     slots += f.types.len();
                     if depth >= 1024 || slots > 1_000_000 {
                         return Err(Limit("pilha"));
@@ -234,6 +241,7 @@ impl Image {
                     let result = r.map_or(Value::Unit, |r| v[r].clone());
                     let dest = frame.dest;
                     slots -= v.len();
+                    recursive -= usize::from(frame.f.guard.is_some());
                     frames.pop();
                     if let Some(caller) = frames.last_mut() {
                         caller.values[dest] = result;

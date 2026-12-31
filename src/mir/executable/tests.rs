@@ -83,7 +83,7 @@ fn removing_cleanup_is_observable_on_early_return() {
 }
 
 #[test]
-fn limits_are_not_program_traps() {
+fn step_budget_is_inconclusive_but_recursion_is_a_program_trap() {
     let image = compile("fn main(){loop{@::write(0)}}");
     assert!(matches!(
         image.run(&[], &mut vec![], 25),
@@ -92,7 +92,7 @@ fn limits_are_not_program_traps() {
     let image = compile("fn rec(){rec()} fn main(){rec()}");
     assert!(matches!(
         image.run(&[], &mut vec![], 10000),
-        Err(Failure::Limit("pilha"))
+        Err(Failure::Trap(1, "limite de recursão"))
     ));
 }
 

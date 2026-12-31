@@ -72,6 +72,7 @@ struct Inst {
 }
 #[derive(Debug)]
 struct Function {
+    guard: Option<usize>,
     params: usize,
     result: Ty,
     types: Vec<Ty>,
@@ -133,6 +134,12 @@ fn build(program: &Program, source: &str) -> Result<Image, String> {
             owners: vec![],
             loops: vec![],
             f: Function {
+                guard: program.recursive.contains(&id).then(|| {
+                    program
+                        .external
+                        .get(&id)
+                        .map_or_else(|| 1 + lines.partition_point(|p| *p < id), |d| d.line)
+                }),
                 params: f.args.len(),
                 result: ty(f.result)?,
                 types: vec![],

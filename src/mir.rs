@@ -634,7 +634,7 @@ impl Effects {
             }
         }
     }
-    pub fn verify(self, entry: Id) -> Result<Live> {
+    pub fn verify(self, entry: Id) -> Result<(Live, Live)> {
         let mut seen = Live::new();
         for (f, pos) in self.predicates {
             let mut work = vec![f];
@@ -659,7 +659,29 @@ impl Effects {
                 work.extend(next)
             }
         }
-        Ok(reachable)
+        let mut recursive = Live::new();
+        if !self.calls.is_empty() {
+            let ids: BTreeMap<_, _> = reachable
+                .iter()
+                .enumerate()
+                .map(|(i, &id)| (id, i as i32))
+                .collect();
+            let mut offsets = vec![0];
+            let mut edges = Vec::new();
+            for id in &reachable {
+                if let Some(next) = self.calls.get(id) {
+                    edges.extend(next.iter().map(|f| ids[f]));
+                }
+                offsets.push(edges.len() as i32);
+            }
+            let marks = crate::native::cycles(&offsets, &edges);
+            for (&id, flag) in reachable.iter().zip(marks) {
+                if flag != 0 {
+                    recursive.insert(id);
+                }
+            }
+        }
+        Ok((reachable, recursive))
     }
 }
 

@@ -252,7 +252,7 @@ pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -
         });
     }
     trace.enter("effects");
-    let reachable = effects.verify(c.sigs["main"].id)?;
+    let (reachable, recursive) = effects.verify(c.sigs["main"].id)?;
     c.symbols.sort_unstable_by_key(|s| s.token.pos);
     c.symbols.dedup_by_key(|s| s.token.pos);
     Ok(Program {
@@ -260,6 +260,7 @@ pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -
         records: c.records,
         gc_site,
         reachable,
+        recursive,
         functions,
         symbols: c.symbols,
     })
