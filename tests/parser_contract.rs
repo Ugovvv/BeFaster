@@ -116,3 +116,47 @@ fn invalid_bodies_preserve_message_position_and_length() {
         );
     }
 }
+
+#[test]
+fn local_type_boundaries_and_try_sites() {
+    for (annotation, equals) in [
+        ("Vec<i32>", "="),
+        ("Vec<i32>", " = "),
+        ("&mut Vec<i32>[]", "="),
+        ("&String", "="),
+        ("i32[]", "="),
+    ] {
+        let src = format!("fn main(){{mut item:{annotation}{equals}bind(9)}}");
+        let stmts = body(&src);
+        let [Stmt::Let(_, id, Some(ty), expr)] = &stmts[..] else {
+            panic!("{stmts:?}")
+        };
+        assert_eq!(
+            (ty.pos, ty.text.as_str()),
+            (src.find(':').unwrap() + 1, annotation)
+        );
+        assert_eq!(id.text, "item");
+        assert_eq!(expr.token.pos, src.find("bind").unwrap());
+    }
+    let src = "fn main(){val x=try f()}";
+    let stmts = body(src);
+    let [Stmt::Try(site, id, expr)] = &stmts[..] else {
+        panic!("{stmts:?}")
+    };
+    assert_eq!((site.pos, id.pos, expr.token.pos), (16, 14, 20));
+}
+
+#[test]
+fn local_type_prefixes_never_read_past_eof() {
+    for text in [
+        "val x=try f()",
+        "mut v:&mut Vec<i32>[]=values",
+        "const n:i32=4",
+    ] {
+        for end in 1..=text.len() {
+            let src = format!("fn main(){{{}", &text[..end]);
+            let err = lex(&src).and_then(parse).err().expect(&src);
+            assert!(err.pos <= src.len(), "{src} {err:?}");
+        }
+    }
+}

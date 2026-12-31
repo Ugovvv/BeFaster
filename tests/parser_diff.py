@@ -1,0 +1,93 @@
+"""Compare beta2 and a candidate from the current tree, without installing either."""
+from collections import Counter
+from pathlib import Path
+import itertools
+import json
+import os
+import shutil
+import subprocess as sp
+import sys
+import tempfile
+
+BASE = "18015b6e64ef60599dab60a08e0aaadf56af081e"
+ROOT = Path(__file__).resolve().parents[1]
+INPUTS = ("src", "compiler", "std", "Cargo.toml", "Cargo.lock", "build.rs", "releases.json")
+
+
+def cases():
+    historical = json.loads(sp.check_output(
+        [sys.executable, "tests/differential.py", "--extended", "--dump-corpus"], cwd=ROOT))
+    yield "historical", historical
+    yield "repository", [p.read_text(encoding="utf-8") for folder in ("tests", "compiler", "std")
+                         for p in sorted((ROOT / folder).glob("*.bfster"))]
+    bindings = []
+    for keyword, ty, value in itertools.product(
+        ("val", "mut", "const"),
+        ("", ":i32", ":Vec<i32>", ":&mut i32[]", ":&String", ":Vec<Vec>", ":Vec<i32>[]",
+         ":&mut Vec<i32>[]", ":&", ":Vec<", ":Vec<i32", ":i32[", ":", ":&mut"),
+        ("=1", " = 2", "=try f()", "=", "=;", "==2", "=[0;4]", "=x[0..1]", " 7"),
+    ):
+        for pre, post in [('fn main(){@::out("ç🙂");', "}"), ("fn main():\n    ", "\n")]:
+            bindings.append(f"{pre}{keyword} item{ty}{value}{post}")
+    yield "local", bindings
+    damaged = set()
+    for text in ["val x:&mut Vec<i32>[] = try f(1)", "mut a:Vec<i32>=[1,2]",
+                 "val x=try @::try_clone(\"aç🙂\")", "if true{@::out(1)} <<> else{@::out[1](2)}",
+                 "match v{Ok(x){ret x} Err(code){ret code}}", "for i in 0..=5{assert(i>=0)}"]:
+        for i in range(len(text)):
+            damaged.add("fn main(){"+text[:i])
+            damaged.add("fn main(){"+text[:i]+text[i+1:]+"}")
+    yield "mutations", sorted(damaged)
+
+
+def build(folder, reference, features):
+    folder.mkdir()
+    if reference:
+        archive = folder / "source.tar"
+        sp.run(["git","archive","-o",archive,BASE,*INPUTS], cwd=ROOT, check=True)
+        sp.run(["tar","-xf",archive],cwd=folder,check=True)
+    else:
+        for name in INPUTS:
+            src = ROOT / name
+            if src.is_dir():
+                shutil.copytree(src,folder/name,ignore=shutil.ignore_patterns(".bfster","__pycache__"))
+            else:
+                shutil.copyfile(src,folder/name)
+    shutil.copyfile(ROOT/"tests/support/parser_probe.rs",folder/"src/bin/parser_probe.rs")
+    env = dict(os.environ,CARGO_TARGET_DIR=str(folder/"target"))
+    sp.run(["cargo","build","--quiet","--offline","--locked","--bin","parser_probe",*features],
+           cwd=folder,env=env,check=True)
+    return folder/"target/debug/parser_probe"
+
+
+def run(probe, inputs):
+    response = sp.run([probe],input=json.dumps(inputs),text=True,capture_output=True,timeout=120)
+    if response.returncode:
+        sys.exit(f"{probe}: falha {response.returncode}\n{response.stderr}")
+    rows = response.stdout.splitlines()
+    if len(rows)!=len(inputs):
+        sys.exit(f"{probe}: {len(rows)} respostas para {len(inputs)} entradas")
+    return rows
+
+
+def main():
+    features = ["--features","body-parser"]
+    if "--reference-core" in sys.argv:
+        features[-1] += ",reference-core"
+    with tempfile.TemporaryDirectory() as tmp:
+        reference = build(Path(tmp)/"beta2",True,[])
+        candidate = build(Path(tmp)/"candidate",False,features)
+        total = Counter()
+        for group, inputs in cases():
+            left, right = run(reference,inputs),run(candidate,inputs)
+            for i,(a,b) in enumerate(zip(left,right,strict=True)):
+                if a!=b:
+                    sys.exit(f"{group} #{i}\n{inputs[i]}\nbeta2 {a}\ncandidata {b}")
+            counts = Counter(json.loads(row)[0] for row in left)
+            total.update(counts)
+            print(group,len(inputs),dict(counts),flush=True)
+        print("total",sum(total.values()),dict(total))
+
+
+if __name__ == "__main__":
+    main()

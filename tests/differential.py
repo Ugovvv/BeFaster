@@ -5,7 +5,9 @@ import subprocess
 import tempfile
 import sys
 
-old, new = sys.argv[1:3]
+dump = "--dump-corpus" in sys.argv
+if not dump:
+    old, new = sys.argv[1:3]
 rng = random.Random(2412)
 cases = []
 for path in sorted(Path("examples").glob("*.bfster")):
@@ -40,6 +42,11 @@ if "--extended" in sys.argv:
         cases.append(f'fn main(){{val x="\\u{0xd800+i:04x}"}}')
         cases.append(f'fn main(){{val x="\\u{0xd800+i:04x}\\u{0xdc00+i:04x}"}}')
     assert len(set(cases[-448:])) == 448
+
+if dump:
+    import json
+    print(json.dumps(cases))
+    sys.exit(0)
 
 with tempfile.TemporaryDirectory() as folder:
     path = Path(folder)/"input.bfster"
