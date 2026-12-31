@@ -166,3 +166,57 @@ fn pure_text_and_float_edits_agree_with_full_execution() {
         assert!(log.contains("falhou tests/text.bfster"), "{log}");
     }
 }
+
+#[test]
+fn pinned_packages_distinguish_invalid_locks_from_changes_in_a_diamond() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    project(dir);
+    let pin = |name: &str, source: &str| {
+        let file = format!("{name}.bfster");
+        fs::write(dir.join(&file), source).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_bfster"))
+            .current_dir(dir)
+            .args(["pkg", "add", name, &file])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    };
+    let initial = "fn value():i32{ret 7}";
+    pin("base", initial);
+    for name in ["left", "right"] {
+        pin(name, "use pkg::base\nfn get():i32{ret base::value()}");
+    }
+    for (name, source) in [
+        (
+            "diamond",
+            "use pkg::left\nuse pkg::right\nfn main(){assert(left::get()+right::get()==14)}",
+        ),
+        ("one", "use pkg::right\nfn main(){assert(right::get()==7)}"),
+    ] {
+        fs::write(dir.join(format!("tests/{name}.bfster")), source).unwrap();
+    }
+    let affected = ["--affected"];
+    run(dir, &affected, 0, "4 executado(s)");
+    run(dir, &affected, 0, "0 executado(s), 4 pulado(s)");
+    // Never trust a dependency when the pin no longer matches its bytes.
+    fs::write(dir.join("base.bfster"), "fn value():i32{ret 8}").unwrap();
+    run(dir, &affected, 1, "4 executado(s), 0 pulado(s), 2 falha(s)");
+    pin("base", initial);
+    run(dir, &affected, 0, "4 executado(s)");
+    run(dir, &["--audit-selection"], 0, "seria pulado");
+    // Once pinned, the same change must reach both tests and only them.
+    pin("base", "fn value():i32{ret 8}");
+    for (flags, counts) in [
+        (&affected[..], "2 executado(s), 2 pulado(s), 2 falha(s)"),
+        (&[][..], "4 teste(s), 2 falha(s)"),
+    ] {
+        let log = run(dir, flags, 1, counts);
+        for name in ["diamond", "one"] {
+            assert!(
+                log.contains(&format!("falhou tests/{name}.bfster")),
+                "{log}"
+            );
+        }
+    }
+}
