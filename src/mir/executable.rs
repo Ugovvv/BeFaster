@@ -226,7 +226,7 @@ impl Builder<'_> {
             }
             Kind::ParseInt(text) => Op::ParseInt(r, self.expr(text)?),
             Kind::Builtin(name, items)
-                if matches!(*name, "text_bytes" | "text_chars") && items.len() == 1 =>
+                if matches!(name.as_str(), "text_bytes" | "text_chars") && items.len() == 1 =>
             {
                 Op::Length(r, self.expr(&items[0])?, *name == "text_chars")
             }

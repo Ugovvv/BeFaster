@@ -8,7 +8,7 @@ use crate::{Result, lexer::Token};
 pub(crate) use cache::Cache;
 use headers::{Header, Mode};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct Function {
     pub name: Token,
     pub params: Vec<(Token, Token)>,
@@ -16,13 +16,13 @@ pub struct Function {
     pub body: Block,
 }
 pub type Block = Vec<Stmt>;
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct Arm {
     pub name: Token,
     pub binding: Option<Token>,
     pub body: Block,
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub enum Stmt {
     Let(Token, Token, Option<Token>, Expr),
     Try(Token, Token, Expr),
@@ -39,12 +39,12 @@ pub enum Stmt {
     Jump(Token),
     Match(Token, Vec<Arm>),
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct Expr {
     pub token: Token,
     pub kind: Kind,
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub enum Kind {
     Atom,
     Array(Vec<Expr>, Option<Box<Expr>>),
@@ -78,6 +78,7 @@ pub struct Unit {
     pub types: Vec<Declaration>,
     pub imports: Vec<(Token, Token)>,
 }
+#[derive(serde::Serialize)]
 pub struct Declaration {
     pub name: Token,
     pub members: Vec<(Token, Option<Token>)>,

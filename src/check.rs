@@ -89,6 +89,7 @@ pub fn check(unit: ast::Unit) -> Result<Program> {
     check_traced(unit, &mut crate::profile::Trace::default())
 }
 pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -> Result<Program> {
+    let mut cache = crate::semantic::Cache::open(&unit, trace);
     let ast = unit.functions;
     let mut c = Checker {
         named: HashMap::new(),
@@ -208,18 +209,48 @@ pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -
     let mut gc_site = None;
     let mut functions = vec![];
     for f in ast {
-        trace.enter("typing");
+        trace.enter("analysis_lookup");
+        let key = cache.as_ref().and_then(|c| c.key(&f));
         let sig = c.sigs[&f.name.text].clone();
-        c.result = sig.result;
-        c.scopes.push();
-        let mut args = vec![];
-        for ((id, _), ty) in f.params.iter().zip(sig.params) {
-            c.bind(id, ty, false, None)?;
-            args.push((id.pos, ty));
-        }
-        let mut body = c.statements(&f.body)?;
-        trace.enter("mir");
-        let graph = crate::mir::Graph::lower(&body);
+        let (args, body, graph) =
+            if let Some(entry) = cache.as_mut().and_then(|cache| cache.take(&key)) {
+                c.symbols.extend(entry.symbols);
+                (entry.args, entry.body, entry.graph)
+            } else {
+                let start = c.symbols.len();
+                trace.enter("typing");
+                c.result = sig.result;
+                c.scopes.push();
+                let mut args = vec![];
+                for ((id, _), ty) in f.params.iter().zip(sig.params) {
+                    c.bind(id, ty, false, None)?;
+                    args.push((id.pos, ty));
+                }
+                let mut body = c.statements(&f.body)?;
+                trace.enter("mir");
+                let graph = crate::mir::Graph::lower(&body);
+                trace.enter("ownership");
+                let falls_through = graph.verify(&args, &c.symbols)?;
+                if falls_through && sig.result != Type::Void {
+                    if f.name.text == "main" && f.result.is_none() {
+                        body.push(Stmt::Return(Some(Expr {
+                            pos: f.name.pos,
+                            ty: Type::I32,
+                            kind: Kind::Literal(Literal::Int(0)),
+                        })))
+                    } else {
+                        return Err(f
+                            .name
+                            .err(format!("faltou ret em algum caminho de '{}'", f.name.text)));
+                    }
+                }
+                c.scopes.pop();
+                if let (Some(cache), Some(key)) = (&mut cache, key) {
+                    trace.enter("analysis_store");
+                    cache.put(key, &args, &body, &graph, &c.symbols[start..]);
+                }
+                (args, body, graph)
+            };
         if matches!(sig.result, Type::Weak)
             || args
                 .iter()
@@ -228,23 +259,8 @@ pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -
             gc_site.get_or_insert(f.name.pos);
         }
         gc_site = gc_site.or(graph.gc_site);
-        trace.enter("ownership");
+        trace.enter("effects");
         effects.record(f.name.pos, &graph);
-        let falls_through = graph.verify(&args, &c.symbols)?;
-        if falls_through && sig.result != Type::Void {
-            if f.name.text == "main" && f.result.is_none() {
-                body.push(Stmt::Return(Some(Expr {
-                    pos: f.name.pos,
-                    ty: Type::I32,
-                    kind: Kind::Literal(Literal::Int(0)),
-                })))
-            } else {
-                return Err(f
-                    .name
-                    .err(format!("faltou ret em algum caminho de '{}'", f.name.text)));
-            }
-        }
-        c.scopes.pop();
         functions.push(Function {
             name: f.name,
             args,
@@ -254,6 +270,9 @@ pub(crate) fn check_traced(unit: ast::Unit, trace: &mut crate::profile::Trace) -
     }
     trace.enter("effects");
     let (reachable, recursive) = effects.verify(c.sigs["main"].id)?;
+    if let Some(cache) = cache {
+        cache.publish(trace);
+    }
     c.symbols.sort_unstable_by_key(|s| s.token.pos);
     c.symbols.dedup_by_key(|s| s.token.pos);
     Ok(Program {
@@ -368,7 +387,7 @@ impl Checker {
                 Expr {
                     ty: Type::Channel,
                     pos: e.token.pos,
-                    kind: Kind::Builtin("task_channel", vec![n]),
+                    kind: Kind::Builtin("task_channel".into(), vec![n]),
                 },
             ));
         }
@@ -962,7 +981,7 @@ impl Checker {
                     "@::parallel_all" => (Type::Bool, "all"),
                     _ => (Type::I32, "count"),
                 };
-                (ty, Kind::Parallel(sig.id, args, op))
+                (ty, Kind::Parallel(sig.id, args, op.into()))
             }
             K::Call(args) if s == "@::spawn" => {
                 let [ch, x, callback] = args.as_slice() else {
@@ -984,7 +1003,7 @@ impl Checker {
                     self.value(ch, Some(Type::Channel))?,
                     self.value(x, Some(Type::I32))?,
                 ];
-                (Type::Bool, Kind::Parallel(sig.id, values, "spawn"))
+                (Type::Bool, Kind::Parallel(sig.id, values, "spawn".into()))
             }
             K::Call(args) if s == "@::capacity" => {
                 let [a] = args.as_slice() else {
@@ -1023,7 +1042,7 @@ impl Checker {
                     }
                 }
                 self.loans.truncate(depth);
-                (Type::Void, Kind::Builtin(op, values))
+                (Type::Void, Kind::Builtin(op.into(), values))
             }
             K::Call(args) if s == "@::scaled_add" => {
                 let [dest, src, factor] = args.as_slice() else {
@@ -1038,7 +1057,7 @@ impl Checker {
                 self.loans.truncate(depth);
                 (
                     Type::Void,
-                    Kind::Builtin("scaled_add", vec![dst, src, factor]),
+                    Kind::Builtin("scaled_add".into(), vec![dst, src, factor]),
                 )
             }
             K::Call(args) if s.starts_with("@::") => return self.intrinsic(t, args, false),

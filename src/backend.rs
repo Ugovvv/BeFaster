@@ -297,7 +297,7 @@ impl Emitter {
                 let values_parts = args.iter().map(|x| self.expr(x)).collect::<Vec<_>>();
                 let values = values_parts.join(", ");
                 let reduction = format!("parallel_f{f}({values},{line})");
-                match *op {
+                match op.as_str() {
                     "sum" => reduction,
                     "any" => format!("({reduction} != 0)"),
                     "all" => format!(
@@ -313,7 +313,7 @@ impl Emitter {
                 } else if name.starts_with("text_") {
                     self.words |= *name == "text_words";
                     self.text = true
-                } else if matches!(*name, "matmul" | "matmul_f64") {
+                } else if matches!(name.as_str(), "matmul" | "matmul_f64") {
                     self.matrix = true
                 } else if *name != "scaled_add" {
                     self.gc = true

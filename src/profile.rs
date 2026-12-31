@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, time::Instant};
 
 #[derive(Default)]
 pub struct Trace {
+    pub(crate) analysis_file: Option<std::path::PathBuf>,
     start: Option<Instant>,
     last: Option<Instant>,
     pub phase: &'static str,
@@ -13,12 +14,16 @@ impl Trace {
     pub fn new(enabled: bool) -> Self {
         let start = enabled.then(Instant::now);
         Self {
+            analysis_file: None,
             start,
             last: start,
             phase: "read",
             times: Default::default(),
             counts: Default::default(),
         }
+    }
+    pub fn cache_analysis(&mut self, file: &std::path::Path) {
+        self.analysis_file = Some(file.to_owned());
     }
     pub fn enter(&mut self, phase: &'static str) {
         if let Some(last) = self.last {

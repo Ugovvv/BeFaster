@@ -1,6 +1,6 @@
 use crate::lexer::Token;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Elem {
     I32,
     I64,
@@ -17,7 +17,7 @@ impl Elem {
         }
     }
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Type {
     Record(Id, bool),
     Tag(Id),
@@ -126,11 +126,13 @@ pub struct Record {
     pub tagged: bool,
     pub fields: Vec<(String, Type)>,
 }
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Symbol {
     pub token: Token,
     pub def: Id,
     pub label: String,
 }
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Function {
     pub name: Token,
     pub args: Vec<(Id, Type)>,
@@ -138,6 +140,7 @@ pub struct Function {
     pub body: Block,
 }
 pub type Block = Vec<Stmt>;
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum Stmt {
     Let(Id, Expr),
     Allocate(Id, Expr),
@@ -165,13 +168,13 @@ pub enum Stmt {
     Break,
     Continue,
 }
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Expr {
     pub pos: usize,
     pub ty: Type,
     pub kind: Kind,
 }
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     Record(Vec<Expr>),
     Field(Id, Vec<usize>),
@@ -188,13 +191,13 @@ pub enum Kind {
     Index(Id, Box<Expr>),
     Arg(Box<Expr>, Box<Expr>),
     Call(Id, Vec<Expr>),
-    Parallel(Id, Vec<Expr>, &'static str),
-    Builtin(&'static str, Vec<Expr>),
+    Parallel(Id, Vec<Expr>, String),
+    Builtin(String, Vec<Expr>),
     Capacity(Box<Expr>),
     Unary(String, Box<Expr>),
     Binary(String, Box<Expr>, Box<Expr>),
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Literal {
     Int(i64),
     Float(f64),
@@ -204,7 +207,7 @@ pub enum Literal {
 
 /// A region is relative to a single root. Absence of a proof always
 /// means the entire root. The encoding is shared by call checking and MIR.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Region(Vec<i32>);
 impl Region {
     pub fn data(&self) -> &[i32] {

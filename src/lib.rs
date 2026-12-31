@@ -16,6 +16,7 @@ pub mod mir;
 pub mod parser;
 pub mod profile;
 mod replace;
+mod semantic;
 pub use replace::replace;
 
 #[derive(Debug)]

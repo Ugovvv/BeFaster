@@ -21,7 +21,7 @@ const HELP: &str = "bfster — BeFaster
   bfster mir | mir-exec | expand [ARQUIVO.bfster]
   bfster std [MÓDULO]
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
-  bfster check [ARQUIVO.bfster] [--no-files] [--json] [--timings]
+  bfster check [ARQUIVO.bfster] [--cache] [--no-files] [--json] [--timings]
   bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units | --x64 | --emit-asm] [--timings]
   bfster smt [ARQUIVO.bfster]
   bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM]
@@ -65,6 +65,7 @@ struct Options {
     json: bool,
     timings: bool,
     units: bool,
+    cache: bool,
     x64: bool,
     assembly: bool,
     verify: bool,
@@ -100,6 +101,14 @@ fn cli() -> Result<u8> {
                 let lo = args.next().ok_or("faltou início")?.parse()?;
                 let hi = args.next().ok_or("faltou fim")?.parse()?;
                 options.range = Some((lo, hi));
+            }
+            "--cache"
+                if matches!(
+                    cmd,
+                    "check" | "build" | "run" | "interpret" | "validate" | "mir" | "deps"
+                ) =>
+            {
+                options.cache = true
             }
             "--no-files" if cmd == "check" => options.no_files = true,
             "--json" if cmd == "check" => options.json = true,
@@ -383,6 +392,12 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
     } else {
         None
     };
+    if options.cache {
+        if !cfg!(target_os = "linux") {
+            return Err("--cache requer Linux".into());
+        }
+        trace.cache_analysis(file);
+    }
     let checked = analyze_traced(&src, file.parent(), &mut trace).and_then(|program| {
         if options.no_gc
             && let Some(site) = program.gc_site

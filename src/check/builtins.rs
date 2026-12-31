@@ -234,7 +234,7 @@ impl Checker {
         Ok(Expr {
             ty,
             pos: t.pos,
-            kind: Kind::Builtin(name, values),
+            kind: Kind::Builtin(name.into(), values),
         })
     }
 }

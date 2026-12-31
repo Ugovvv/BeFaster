@@ -1,6 +1,6 @@
 use crate::{Error, Result};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Token {
     pub pos: usize, // UTF-8 byte offset in the original source
     pub text: String,

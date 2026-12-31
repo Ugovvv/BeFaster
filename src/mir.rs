@@ -9,7 +9,7 @@ use crate::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 enum Op {
     Init(Id),
     Loan(Id, Id, bool),
@@ -23,18 +23,19 @@ enum Op {
     Effect,
     Step(Id),
 }
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 enum Exit {
     Jump(usize),
     Branch(usize, usize),
     Return,
     End,
 }
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Block {
     ops: Vec<Op>,
     exit: Exit,
 }
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Graph {
     pub(crate) gc_site: Option<usize>,
     blocks: Vec<Block>,
@@ -154,14 +155,14 @@ impl Builder {
             Kind::Builtin(name, args) => {
                 if !name.starts_with("task_")
                     && !name.starts_with("text_")
-                    && !matches!(*name, "scaled_add" | "matmul" | "matmul_f64")
+                    && !matches!(name.as_str(), "scaled_add" | "matmul" | "matmul_f64")
                 {
                     self.graph.gc_site.get_or_insert(e.pos);
                 }
                 for arg in args {
                     self.expr(arg)
                 }
-                if matches!(*name, "scaled_add" | "matmul" | "matmul_f64") {
+                if matches!(name.as_str(), "scaled_add" | "matmul" | "matmul_f64") {
                     for a in args.iter().take_while(|a| a.ty.borrowed()) {
                         self.emit(Op::Access(a.origin(), a.pos, a.ty.exclusive(), a.region()));
                     }
