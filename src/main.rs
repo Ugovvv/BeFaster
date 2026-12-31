@@ -1,6 +1,7 @@
 mod bench;
 mod incremental;
 mod selection;
+mod validate;
 use bfster::{analyze_traced, backend, diagnostic, fold};
 use std::{
     env, fs,
@@ -18,6 +19,8 @@ const HELP: &str = "bfster — BeFaster
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
   bfster check [ARQUIVO.bfster] [--json] [--timings]
   bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental] [--timings]
+  bfster smt [ARQUIVO.bfster]
+  bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM]
   bfster interpret [ARQUIVO.bfster] [--stats] [-- ARG...]
   bfster run [ARQUIVO.bfster] [--release] [--stats] [-- ARG...]
   bfster bench [ARQUIVO.bfster] [--runs N] [--goal-ms MS] [--expect LINHA] [--json] [-- ARG...]
@@ -53,6 +56,7 @@ struct Options {
     no_gc: bool,
     incremental: bool,
     selection: Option<selection::Mode>,
+    range: Option<(i32, i32)>,
     json: bool,
     timings: bool,
     verify: bool,
@@ -83,6 +87,11 @@ fn cli() -> Result<u8> {
             }
             "--expect" if cmd == "bench" => {
                 options.bench.expect = Some(args.next().ok_or("faltou saída esperada")?)
+            }
+            "--range" if cmd == "validate" => {
+                let lo = args.next().ok_or("faltou início")?.parse()?;
+                let hi = args.next().ok_or("faltou fim")?.parse()?;
+                options.range = Some((lo, hi));
             }
             "--json" if cmd == "check" => options.json = true,
             "--timings" if matches!(cmd, "build" | "check" | "interpret") => options.timings = true,
@@ -122,6 +131,8 @@ fn cli() -> Result<u8> {
                         | "build"
                         | "check"
                         | "interpret"
+                        | "smt"
+                        | "validate"
                         | "mir-exec"
                         | "mir"
                         | "bench"
@@ -251,8 +262,8 @@ fn cli() -> Result<u8> {
             }
             return Ok(u8::from(failures > 0));
         }
-        "expand" | "bench" | "interpret" | "mir-exec" | "mir" | "check" | "build" | "run"
-        | "fmt" => {
+        "expand" | "bench" | "interpret" | "smt" | "validate" | "mir-exec" | "mir" | "check"
+        | "build" | "run" | "fmt" => {
             return process(
                 cmd,
                 &input.unwrap_or_else(|| "src/main.bfster".into()),
@@ -357,7 +368,7 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         print!("{}", bfster::expand::listing(&src).map_err(err)?);
         return Ok(0);
     }
-    if matches!(cmd, "interpret" | "mir-exec") {
+    if matches!(cmd, "interpret" | "smt" | "validate" | "mir-exec") {
         use bfster::mir::executable::{Failure, LowerError, lower};
         trace.enter("executable_mir");
         let image = match lower(&program, &src) {
@@ -368,6 +379,21 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
                 return Ok(2);
             }
         };
+        if cmd == "validate" {
+            return validate::run(&image, &mut program, &src, options.range);
+        }
+        if cmd == "smt" {
+            match image.trap_query() {
+                Ok(query) => {
+                    print!("{query}");
+                    return Ok(0);
+                }
+                Err(reason) => {
+                    eprintln!("SMT indisponível: {reason}");
+                    return Ok(2);
+                }
+            }
+        }
         if cmd == "mir-exec" {
             println!("{image:#?}");
             return Ok(0);

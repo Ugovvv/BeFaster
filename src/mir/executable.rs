@@ -3,6 +3,7 @@
 use crate::hir::{Block, Expr, Id, Kind, Literal, Program, Stmt, Type};
 use std::{collections::BTreeMap, rc::Rc};
 mod machine;
+mod smt;
 mod verify;
 pub use machine::{Failure, Report};
 

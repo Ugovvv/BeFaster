@@ -1,0 +1,7 @@
+fn main():
+    val n = @::arg(0, 0)
+    if n >= -1073741824 && n <= 1073741823:
+        val twice = n * 2
+        assert(twice / 2 == n)
+    else:
+        assert(n != 0)
