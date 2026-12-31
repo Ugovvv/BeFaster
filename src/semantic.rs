@@ -71,7 +71,7 @@ fn location(file: &Path) -> Option<(PathBuf, Sha256)> {
     let exe = fs::metadata("/proc/self/exe").ok()?;
     let name = Sha256::digest(file.canonicalize().ok()?.as_os_str().as_encoded_bytes());
     let mut h = Sha256::new();
-    h.update(b"bfster-semantic-1");
+    h.update(b"bfster-semantic-2");
     for n in [
         exe.dev(),
         exe.ino(),
@@ -122,7 +122,7 @@ impl Cache {
             .iter()
             .map(|f| (&f.name, &f.params, &f.result))
             .collect::<Vec<_>>();
-        context.update(serde_json::to_vec(&(&unit.types, signatures)).ok()?);
+        context.update(postcard::to_allocvec(&(&unit.types, signatures)).ok()?);
         let index = load(&path, &context).unwrap_or_default();
         trace.enter("signatures");
         Some(Self {
@@ -137,11 +137,11 @@ impl Cache {
         })
     }
     pub fn key(&self, f: &parser::Function) -> Option<Key> {
-        Some(Sha256::digest(serde_json::to_vec(f).ok()?).into())
+        Some(Sha256::digest(postcard::to_allocvec(f).ok()?).into())
     }
     pub fn take(&mut self, key: &Option<Key>) -> Option<Entry> {
         let bytes = self.index.get(key.as_ref()?)?;
-        let e = serde_json::from_slice(bytes).ok()?;
+        let e = postcard::from_bytes(bytes).ok()?;
         self.retained.insert((*key)?);
         self.hits += 1;
         Some(e)
@@ -154,7 +154,7 @@ impl Cache {
         graph: &Graph,
         symbols: &[Symbol],
     ) {
-        if let Ok(data) = serde_json::to_vec(&Borrowed {
+        if let Ok(data) = postcard::to_allocvec(&Borrowed {
             args,
             body,
             graph,
