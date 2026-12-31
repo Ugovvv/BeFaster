@@ -662,3 +662,82 @@ impl Effects {
         Ok(reachable)
     }
 }
+
+/// Source-level dependency report. Includes syntactically possible edges on
+/// both sides of a branch, before constant folding, including worker callbacks.
+pub fn dependencies(program: &hir::Program) -> serde_json::Value {
+    use serde_json::json;
+    let mut edges = BTreeMap::new();
+    let mut names = BTreeMap::new();
+    let mut file_ops = BTreeMap::new();
+    let mut rows = vec![];
+    let mut main = None;
+    for f in &program.functions {
+        let id = f.name.pos;
+        if f.name.text == "main" {
+            main = Some(id);
+        }
+        names.insert(id, &f.name.text);
+        let graph = Graph::lower(&f.body);
+        let mut calls = BTreeSet::new();
+        let mut primitives = BTreeSet::new();
+        for op in graph.blocks.iter().flat_map(|b| &b.ops) {
+            match op {
+                Op::Call(dest) | Op::Parallel(dest, _) => {
+                    calls.insert(*dest);
+                }
+                Op::Intrinsic(name) => {
+                    primitives.insert(name.clone());
+                    if matches!(
+                        name.as_str(),
+                        "text_read"
+                            | "text_write"
+                            | "text_append"
+                            | "text_try_read"
+                            | "text_try_read_limit"
+                            | "text_try_write"
+                            | "text_try_append"
+                    ) {
+                        file_ops
+                            .entry(id)
+                            .or_insert_with(BTreeSet::new)
+                            .insert(name.clone());
+                    }
+                }
+                _ => (),
+            }
+        }
+        let external = program
+            .external
+            .get(&id)
+            .map(|d| json!({"path":d.path,"line":d.line,"utf16_column":d.column}));
+        rows.push(json!({"id":id,"name":f.name.text,"external":external,"parameters":f.args.iter().map(|(_,t)|t.to_string()).collect::<Vec<_>>(),
+            "result":f.result.to_string(),"calls":calls,"intrinsics":primitives,"reachable":program.reachable.contains(&id)}));
+        edges.insert(id, calls);
+    }
+    let mut routes = vec![];
+    let mut queue = std::collections::VecDeque::from_iter(main);
+    let mut prev = BTreeMap::new();
+    if let Some(id) = main {
+        prev.insert(id, None);
+    }
+    while let Some(id) = queue.pop_front() {
+        if let Some(ops) = file_ops.get(&id) {
+            let mut path = vec![];
+            let mut cursor = Some(id);
+            while let Some(i) = cursor {
+                path.push(names[&i]);
+                cursor = prev[&i];
+            }
+            path.reverse();
+            routes.push(json!({"path":path,"primitives":ops}));
+        }
+        for &next in &edges[&id] {
+            if let std::collections::btree_map::Entry::Vacant(e) = prev.entry(next) {
+                e.insert(Some(id));
+                queue.push_back(next);
+            }
+        }
+    }
+    json!({"schema":"bfster.deps.v1","functions":rows,"file_access":routes})
+}

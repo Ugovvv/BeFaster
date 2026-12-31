@@ -16,10 +16,11 @@ const HELP: &str = "bfster — BeFaster
   bfster pkg add NOME ARQUIVO.bfster | remove NOME | list | verify | vendor DIR
   bfster doc ARQUIVO.bfster
   bfster new DIRETÓRIO
+  bfster deps [ARQUIVO.bfster]
   bfster mir | mir-exec | expand [ARQUIVO.bfster]
   bfster std [MÓDULO]
   --no-gc em check, build, run, test ou bench proíbe recursos do GC
-  bfster check [ARQUIVO.bfster] [--json] [--timings]
+  bfster check [ARQUIVO.bfster] [--no-files] [--json] [--timings]
   bfster build [ARQUIVO.bfster] [-o BINÁRIO] [--release] [--emit-c | --incremental | --units] [--timings]
   bfster smt [ARQUIVO.bfster]
   bfster validate [ARQUIVO.bfster] [--range INÍCIO FIM]
@@ -59,6 +60,7 @@ struct Options {
     incremental: bool,
     selection: Option<selection::Mode>,
     range: Option<(i32, i32)>,
+    no_files: bool,
     json: bool,
     timings: bool,
     units: bool,
@@ -96,6 +98,7 @@ fn cli() -> Result<u8> {
                 let hi = args.next().ok_or("faltou fim")?.parse()?;
                 options.range = Some((lo, hi));
             }
+            "--no-files" if cmd == "check" => options.no_files = true,
             "--json" if cmd == "check" => options.json = true,
             "--timings" if matches!(cmd, "build" | "check" | "interpret") => options.timings = true,
             "--json" if cmd == "bench" => options.bench.json = true,
@@ -137,6 +140,7 @@ fn cli() -> Result<u8> {
                         | "interpret"
                         | "smt"
                         | "validate"
+                        | "deps"
                         | "mir-exec"
                         | "mir"
                         | "bench"
@@ -266,8 +270,8 @@ fn cli() -> Result<u8> {
             }
             return Ok(u8::from(failures > 0));
         }
-        "expand" | "bench" | "interpret" | "smt" | "validate" | "mir-exec" | "mir" | "check"
-        | "build" | "run" | "fmt" => {
+        "expand" | "bench" | "interpret" | "smt" | "validate" | "deps" | "mir-exec" | "mir"
+        | "check" | "build" | "run" | "fmt" => {
             return process(
                 cmd,
                 &input.unwrap_or_else(|| "src/main.bfster".into()),
@@ -344,6 +348,26 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
             return Err(bfster::lexer::Token::new(site, " ")
                 .err("--no-gc proíbe operações e tipos gerenciados"));
         }
+        if options.no_files {
+            let report = bfster::mir::dependencies(&program);
+            if let Some(route) = report["file_access"][0].as_object() {
+                trace.enter("policy");
+                let token = &program
+                    .functions
+                    .iter()
+                    .find(|f| f.name.text == "main")
+                    .unwrap()
+                    .name;
+                let path = route["path"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" → ");
+                return Err(token.err(format!("--no-files: {path} usa {}", route["primitives"])));
+            }
+        }
         Ok(program)
     });
     if options.json {
@@ -371,6 +395,10 @@ fn process(cmd: &str, file: &Path, output: Option<PathBuf>, options: &Options) -
         return Ok(u8::from(checked.is_err()));
     }
     let mut program = checked.map_err(err)?;
+    if cmd == "deps" {
+        println!("{}", bfster::mir::dependencies(&program));
+        return Ok(0);
+    }
     if cmd == "expand" {
         print!("{}", bfster::expand::listing(&src).map_err(err)?);
         return Ok(0);

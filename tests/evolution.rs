@@ -77,3 +77,30 @@ fn smt_refuses_partial_queries() {
         assert!(r.stdout.is_empty());
     }
 }
+
+#[test]
+fn file_policy_explains_transitive_use_but_accepts_dead_helper() {
+    let defs = "fn file(){val x=@::read_file(\"missing\");@::out(x)} fn mid(){file()}";
+    let src = format!("{defs} fn main(){{mid()}}");
+    let output = cli("deps", &src, &[]);
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        report["file_access"][0]["path"],
+        serde_json::json!(["main", "mid", "file"])
+    );
+    let denied = cli("check", &src, &["--no-files", "--json"]);
+    assert_eq!(denied.status.code(), Some(1));
+    let msg: Value = serde_json::from_slice(&denied.stdout).unwrap();
+    assert_eq!(msg["result"]["phase"], "policy");
+    assert!(
+        msg["result"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("main → mid → file")
+    );
+    assert!(
+        cli("check", &format!("{defs} fn main(){{}}"), &["--no-files"])
+            .status
+            .success()
+    );
+}
