@@ -1,48 +1,126 @@
-"""Native side of the beta3 controls. No MIR execution is claimed here."""
-import json
+"""Differential execution of pre-optimization MIR, native debug and native release."""
+from collections import Counter
 from pathlib import Path
+import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
 
+ROOT = Path(__file__).resolve().parents[1]
 CASES = [
-    ("precedence", "fn main(){@::out(8-3-2*2)}", 0, b"1\n"),
-    ("branch", "fn main(){if @::arg(0,0)>0{@::out(1/@::arg(0,0))}}", 0, b""),
-    ("loop", "fn main(){mut s=0;for i in 0..=5{if i%2==0{s+=i}};@::out(s)}", 0, b"6\n"),
-    ("overflow", "fn inc(x:i32):i32{ret x+1} fn main(){@::out(inc(@::arg(0,2147483647)))}", 101, b""),
-    ("drop", 'fn leave(){val x=String("ok");val y=move x;if @::arg(0,1)>0{ret};@::out(y)} fn main(){leave()}', 0, b""),
-    ("rejected", 'fn main(){val x=String("ok");val y=move x;@::out(x)}', 1, b""),
+    # name, source, status, stdout, drops or expected diagnostic, optional argv
+    ("precedence", "fn main(){@::out(8-3-2*2)}", 0, b"1\n", 0),
+    ("branch", "fn main(){if @::arg(0,0)>0{@::out(1/@::arg(0,0))}}", 0, b"", 0),
+    ("loop", "fn main(){mut s=0;for i in 0..=5{if i%2==0{s+=i}};@::out(s)}", 0, b"6\n", 0),
+    ("overflow", "fn inc(x:i32):i32{ret x+1} fn main(){@::out(inc(@::arg(0,2147483647)))}", 101, b"", "linha 1: overflow"),
+    ("drop", 'fn leave(){val x=String("ok");val y=move x;if @::arg(0,1)>0{ret};@::out(y)} fn main(){leave()}', 0, b"", 1),
+    ("rejected", 'fn main(){val x=String("ok");val y=move x;@::out(x)}', 1, b"", "uso após move"),
+    ("recursive", "fn f(n:i32):i32{if n<2{ret 1};ret n*f(n-1)} fn main(){ret f(5)}", 120, b"", 0),
+    ("short", "fn main(){val x=@::arg(0,0);@::out(x!=0 && 8/x>1,x==0 || 1/x==0,!false)}", 0, b"false true true\n", 0),
+    ("partial", 'fn main(){@::write("ok")\n@::out(4/@::arg(0,0))}', 101, b"ok", "linha 2: divisão por zero"),
+    ("assert", "fn main(){\nassert(@::arg(0,2)==0)}", 101, b"", "linha 2: assert falhou"),
+    ("i64", "fn main(){val x:i64=9000000000;@::out(-x/7,-x%7)}", 0, b"-1285714285 -5\n", 0),
+    ("min", "fn main(){val x:i64=-9223372036854775808;@::out(x % -1)}", 101, b"", "overflow"),
+    ("last", "fn main(){for i in 2147483646..=2147483647{@::out(i);cont}}", 0, b"2147483646\n2147483647\n", 0),
+    ("bound", "fn main(){mut n=3;for i in 0..n{n=0;@::write(i)}}", 0, b"012", 0),
+    ("nested", 'fn main(){mut j=0;while j<3{j+=1;for i in 0..4{val x=String("á");val y=move x;if i==0{cont};if i==2{brk};@::write(y)}}}', 0, "ááá".encode(), 9),
+    ("clone", 'fn main(){val x=String("abc");val y=clone(x);@::out(x==y,y)}', 0, b"true abc\n", 2),
+    ("argv", "fn main(){@::out(@::arg(0,9),@::arg(1,7))}", 0, b"-8 7\n", 0, ["-8"]),
+    ("bad-arg", "fn main(){@::out(@::arg(0,0))}", 101, b"", "argumento inválido para i32", ["2147483648"]),
+    ("negative", "fn main(){@::out(@::arg(-1,0))}", 101, b"", "índice de argumento negativo"),
 ]
 
 
-def verify(name, result, code, output):
-    if (result.returncode, result.stdout) != (code, output):
-        raise RuntimeError((name, result))
-    if name == "overflow":
-        if b"overflow" not in result.stderr:
-            raise RuntimeError(result)
-    elif name == "rejected":
-        if "uso após move".encode() not in result.stderr:
-            raise RuntimeError(result)
-    else:
+def run(bf, folder, mode, args=()):
+    flags = {"check": ["check"], "mir": ["interpret"], "debug": ["run"],
+             "release": ["run", "--release"]}[mode]
+    env = os.environ.copy()
+    if mode == "mir":
+        env["CC"] = str(folder / "no-native-compiler")
+    cmd = [bf, *flags, "input.bfster"]
+    if mode != "check":
+        cmd += ["--stats", "--", *args]
+    return subprocess.run(cmd, cwd=folder, capture_output=True, timeout=15, env=env)
+
+
+def observable(result):
+    if result.returncode < 0:
+        raise RuntimeError(result)
+    if result.stderr.startswith(b"{"):
         stats = json.loads(result.stderr)
-        if stats["live_bytes"] != 0 or stats["allocations"] != stats["drops"]:
+        if stats["live_bytes"] or stats["allocations"] != stats["drops"]:
             raise RuntimeError(result)
-        if name == "drop" and stats["drops"] != 1:
-            raise RuntimeError(result)
+        detail = stats["drops"]
+    else:
+        detail = result.stderr.decode()
+    return result.returncode, result.stdout, detail
+
+
+def compare(bf, root, source, expected=None, args=()):
+    for mode in ("check", "mir", "debug", "release"):
+        folder = root / mode
+        folder.mkdir(exist_ok=True)
+        (folder / "input.bfster").write_text(source, encoding="utf-8")
+    check = run(bf, root / "check", "check")
+    if check.returncode not in (0, 1):
+        raise RuntimeError(check)
+    mir = run(bf, root / "mir", "mir", args)
+    if expected is None and not check.returncode:
+        if mir.returncode == 2 and mir.stderr.startswith("MIR não executável: ".encode()):
+            if b"MIR inv" in mir.stderr or mir.stdout:
+                raise RuntimeError(mir)
+            return "unsupported"
+        if mir.returncode == 3 and mir.stderr.startswith(b"MIR: limite"):
+            return "limit"
+    result = observable(mir)
+    if check.returncode and observable(check) != result:
+        raise RuntimeError((check, mir))
+    for mode in ("debug", "release"):
+        native = run(bf, root / mode, mode, args)
+        if observable(native) != result:
+            raise RuntimeError((mir, native))
+    if expected is not None:
+        code, output, detail = expected
+        if (code, output) != result[:2] or not (
+            detail == result[2] or
+            isinstance(detail, str) and isinstance(result[2], str) and detail in result[2]
+        ):
+            raise RuntimeError((mir, expected))
+    if check.returncode:
+        return "rejected"
+    if not isinstance(result[2], int) and not (result[0] == 101 and result[2].startswith("BeFaster: linha ")):
+        raise RuntimeError(mir)
+    return "executed"
+
+
+def corpus(bf, root):
+    inputs = json.loads(subprocess.check_output(
+        [sys.executable, "tests/differential.py", "--extended", "--dump-corpus"], cwd=ROOT))
+    counts = Counter()
+    for index, source in enumerate(inputs):
+        expected = None
+        loop = re.search(r"val n = (\d+).*mut sum = 0.*if k % (\d+) < (\d+)", source, re.S)
+        if loop:
+            n, x, y = map(int, loop.groups())
+            value = sum(k if k % x < y else -k for k in range(n))
+            expected = (0, f"{value}\n".encode(), 0)
+        try:
+            counts[compare(bf, root, source, expected)] += 1
+        except Exception:
+            print("historical", index, source, flush=True)
+            raise
+    print("historical", len(inputs), dict(counts))
 
 
 if __name__ == "__main__":
-    bf = sys.argv[1] if len(sys.argv) > 1 else "target/release/bfster"
+    paths = [s for s in sys.argv[1:] if s != "--corpus"]
+    bf = Path(paths[0] if paths else "target/release/bfster").resolve()
     with tempfile.TemporaryDirectory() as tmp:
-        for name, source, code, output in CASES:
-            path = Path(tmp) / (name + ".bfster")
-            path.write_text(source, encoding="utf-8")
-            if name == "rejected":
-                commands = [["check", path]]
-            else:
-                commands = [["run", path, "--stats", *flags] for flags in ([], ["--release"])]
-            for command in commands:
-                result = subprocess.run([bf, *command], capture_output=True, timeout=15)
-                verify(name, result, code, output)
-            print(name, "OK")
+        root = Path(tmp)
+        for name, source, code, output, detail, *argv in CASES:
+            compare(bf, root, source, (code, output, detail), *argv)
+            print(name, "OK", flush=True)
+        if "--corpus" in sys.argv:
+            corpus(bf, root)

@@ -14,7 +14,10 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: CC=gcc cargo test --locked
       - run: CC=clang cargo test --locked
+      - run: cargo test --locked --test parser_contract --features body-parser
+      - run: cargo test --locked --test parser_contract --features body-parser,reference-core
       - run: cargo build --release --locked
+      - run: python3 tests/mir_controls.py
       - run: python3 scripts/bootstrap.py target/release/bfster --check
       - run: bash scripts/selfhost.sh
       - run: HOST_CC=clang bash scripts/bootstrap-clean.sh
