@@ -14,6 +14,9 @@ pub(super) fn signature(name: &str) -> Option<(&'static [Ty], Ty)> {
         "text_concat" => (&[Text, Text], Text),
         "text_words" => (&[Text], I32),
         "text_byte" => (&[Text, I32], I32),
+        "text_as_bytes" => (&[Text], Bytes),
+        "text_length" => (&[Bytes], I32),
+        "text_octet" => (&[Bytes, I32], I32),
         "text_contains" | "text_starts" | "text_ends" => (&[Text, Text], Bool),
         "gc" => (&[I32], Gc),
         "adopt" => (&[Text], Gc),
@@ -189,7 +192,9 @@ impl Model {
                         .count(),
                 )
             }
-            "text_byte" => {
+            "text_as_bytes" => result = arg(0).clone(),
+            "text_length" => result = integer(arg(0).text()?.len()),
+            "text_octet" | "text_byte" => {
                 result = integer(
                     *arg(0)
                         .text()?

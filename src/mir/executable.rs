@@ -21,6 +21,7 @@ enum Ty {
     Ref(Elem),
     Bool,
     Text,
+    Bytes,
     Gc,
     Weak,
     Channel,
@@ -42,7 +43,7 @@ fn ty(t: Type) -> Result<Ty, String> {
         Type::Bool => Ty::Bool,
         Type::Str | Type::Borrow | Type::Owned => Ty::Text,
         Type::Void => Ty::Unit,
-        _ => return Err(format!("tipo {t}")),
+        Type::Bytes => Ty::Bytes,
     })
 }
 

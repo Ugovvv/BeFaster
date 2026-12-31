@@ -116,6 +116,7 @@ impl Asm {
                         | Ty::Bool
                         | Ty::Unit
                         | Ty::Text
+                        | Ty::Bytes
                         | Ty::Ref(Elem::I32 | Elem::I64 | Elem::Bool)
                         | Ty::Buffer(Elem::I32 | Elem::I64 | Elem::Bool)
                 )
@@ -290,6 +291,22 @@ impl Asm {
                         slot(*i),
                         slot(*fallback)
                     ));
+                    d
+                }
+                // Immutable UTF-8 spans borrow the length-prefixed storage.
+                Op::Service(d, name, args) if name == "text_as_bytes" => {
+                    self.line(format!("mov rax,{}", slot(args[0])));
+                    d
+                }
+                Op::Service(d, name, args) if name == "text_length" => {
+                    self.line(format!("mov rax,{}\nmov rax,[rax-8]", slot(args[0])));
+                    d
+                }
+                Op::Service(d, name, args)
+                    if matches!(name.as_str(), "text_byte" | "text_octet") =>
+                {
+                    let fail = self.fault(line, "índice fora dos limites");
+                    self.line(format!("mov rax,{}\nmov rcx,{}\ncmp rcx,[rax-8]\njae {fail}\nmovzx eax,byte ptr [rax+rcx]",slot(args[0]),slot(args[1])));
                     d
                 }
                 Op::Length(d, s, chars) => {
